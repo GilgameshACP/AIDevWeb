@@ -45,7 +45,7 @@ describe('inventory interface', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
 
     await screen.findByText(/No products found/)
     await user.type(screen.getByRole('searchbox', { name: 'Search products' }), 'mug')
@@ -59,8 +59,12 @@ describe('inventory interface', () => {
   it('uploads a CSV and refreshes the product list after success', async () => {
     let imported = false
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/auth/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+      }
       if (init?.method === 'POST') {
         expect(String(input)).toBe('/api/products/import')
+        expect(new Headers(init.headers).get('X-CSRF-TOKEN')).toBe('test-token')
         if (!(init.body instanceof FormData)) {
           throw new Error('Expected multipart form data')
         }
@@ -88,7 +92,7 @@ describe('inventory interface', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
     await screen.findByText(/No products found/)
 
     await user.upload(
@@ -106,17 +110,20 @@ describe('inventory interface', () => {
   })
 
   it('shows row-level errors without refreshing after a rejected import', async () => {
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) =>
-      init?.method === 'POST'
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/auth/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+      }
+      return init?.method === 'POST'
         ? jsonResponse(
             { errors: [{ row: 3, sku: 'BAD-01', message: 'Quantity must be a non-negative integer.' }] },
             400,
           )
-        : jsonResponse(emptyPage),
-    )
+        : jsonResponse(emptyPage)
+    })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
     await screen.findByText(/No products found/)
 
     await user.upload(
@@ -130,13 +137,13 @@ describe('inventory interface', () => {
       'Row 3 (BAD-01): Quantity must be a non-negative integer.',
     )
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(1)
-    expect(fetchMock.mock.calls.filter(([, init]) => !init?.method)).toHaveLength(1)
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).startsWith('/api/products?'))).toHaveLength(1)
     expect(screen.getByText('invalid.csv')).toBeTruthy()
   })
 
   it('reports an unavailable catalog instead of displaying stale products', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ message: 'Service unavailable' }, 503)))
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Service unavailable')
     await waitFor(() => expect(screen.queryByText('Loading catalog…')).toBeNull())
@@ -165,7 +172,7 @@ describe('inventory interface', () => {
     })
     vi.stubGlobal('fetch', fetchMock)
     const user = userEvent.setup()
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
 
     expect(await screen.findByText('First Product')).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Next' }))
@@ -183,7 +190,7 @@ describe('inventory interface', () => {
 
   it('reports an unexpected catalog response instead of rendering it', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ content: 'not a product list' })))
-    render(<App />)
+    render(<App onSessionExpired={vi.fn()} />)
 
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent',

@@ -61,3 +61,8 @@
 - Added session-based sign-in and sign-out for one configured local account, requiring authentication for the catalog and CSRF tokens for state-changing requests.
 - Added integration coverage for login, logout, session rotation, CSRF, and authenticated imports.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+
+## 2026-12-24 — Authentication interface
+
+- Added React sign-in, session-expiration handling, sign-out, and CSRF-protected imports.
+- Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.

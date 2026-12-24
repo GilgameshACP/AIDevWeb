@@ -1,7 +1,14 @@
 /** File summary: Implements the product inventory search and CSV import screen. */
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
+import { fetchCsrfToken } from './auth'
 import './App.css'
+
+type AppProps = {
+  onSessionExpired: () => void
+}
+
+class SessionExpiredError extends Error {}
 
 type Product = {
   sku: string
@@ -121,6 +128,9 @@ async function fetchProducts(
   }
 
   const response = await fetch(`/api/products?${parameters}`, { signal })
+  if (response.status === 401) {
+    throw new SessionExpiredError('Your session has expired.')
+  }
   if (!response.ok) {
     throw new Error(await readErrorMessage(response))
   }
@@ -142,7 +152,7 @@ function formatPrice(price: Product['unitPrice']): string {
 }
 
 /** Renders the searchable inventory and CSV upload controls. */
-function App() {
+function App({ onSessionExpired }: AppProps) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(0)
   const [refreshKey, setRefreshKey] = useState(0)
@@ -171,6 +181,10 @@ function App() {
         })
         .catch((error: unknown) => {
           if (!controller.signal.aborted) {
+            if (error instanceof SessionExpiredError) {
+              onSessionExpired()
+              return
+            }
             setLoadError(
               error instanceof Error ? error.message : 'Unable to load products.',
             )
@@ -190,7 +204,7 @@ function App() {
       window.clearTimeout(timeout)
       controller.abort()
     }
-  }, [query, page, refreshKey])
+  }, [query, page, refreshKey, onSessionExpired])
 
   /** Updates the search and returns to the first result page. */
   function handleSearchChange(event: ChangeEvent<HTMLInputElement>): void {
@@ -220,10 +234,16 @@ function App() {
     formData.append('file', selectedFile)
 
     try {
+      const csrf = await fetchCsrfToken()
       const response = await fetch('/api/products/import', {
         method: 'POST',
         body: formData,
+        headers: { [csrf.headerName]: csrf.token },
       })
+      if (response.status === 401) {
+        onSessionExpired()
+        return
+      }
       if (!response.ok) {
         throw new Error(await readErrorMessage(response))
       }

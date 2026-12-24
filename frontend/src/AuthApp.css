@@ -1,0 +1,96 @@
+/* File summary: Styles the sign-in form and authenticated account controls. */
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.login-card {
+  width: min(100%, 400px);
+  padding: 30px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.login-brand {
+  display: inline-block;
+  margin-bottom: 24px;
+  color: var(--accent);
+  font-size: 19px;
+  font-weight: 750;
+}
+
+.login-card h1 {
+  margin-bottom: 8px;
+  font-size: 28px;
+}
+
+.login-card p {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.login-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.login-card label {
+  margin-top: 8px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.login-card input {
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.login-card button,
+.account-bar button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.login-card button {
+  margin-top: 14px;
+}
+
+.login-card button:disabled,
+.account-bar button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.login-card .login-error,
+.account-error {
+  color: #aa3426;
+  white-space: pre-line;
+}
+
+.account-bar,
+.account-error {
+  width: min(1120px, calc(100% - 48px));
+  margin: 12px auto 0;
+  font-size: 13px;
+}
+
+.account-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
