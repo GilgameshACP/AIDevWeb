@@ -55,3 +55,9 @@
 ## 2026-12-24 — Test plan
 
 - Documented the test layers, coverage matrix, commands, manual Docker smoke procedure, limitations, and completion criteria in `TEST_PLAN.md`.
+
+## 2026-12-24 — Backend account authentication
+
+- Added session-based sign-in and sign-out for one configured local account, requiring authentication for the catalog and CSRF tokens for state-changing requests.
+- Added integration coverage for login, logout, session rotation, CSRF, and authenticated imports.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.

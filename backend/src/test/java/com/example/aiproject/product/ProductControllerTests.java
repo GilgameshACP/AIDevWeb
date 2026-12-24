@@ -3,6 +3,8 @@ package com.example.aiproject.product;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,7 +34,7 @@ class ProductControllerTests {
 				new Product("MUG-01", "Ceramic Mug", "Kitchen", 8, new BigDecimal("12.50")));
 
 		mockMvc
-				.perform(get("/api/products").param("q", "kitchen"))
+				.perform(get("/api/products").param("q", "kitchen").with(user("test-user")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(1))
 				.andExpect(jsonPath("$.content[0].sku").value("MUG-01"));
@@ -51,7 +53,7 @@ class ProductControllerTests {
 								.getBytes(StandardCharsets.UTF_8));
 
 		mockMvc
-				.perform(multipart("/api/products/import").file(file))
+				.perform(multipart("/api/products/import").file(file).with(csrf()).with(user("test-user")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.processed").value(1))
 				.andExpect(jsonPath("$.created").value(1))
@@ -71,7 +73,7 @@ class ProductControllerTests {
 								.getBytes(StandardCharsets.UTF_8));
 
 		mockMvc
-				.perform(multipart("/api/products/import").file(file))
+				.perform(multipart("/api/products/import").file(file).with(csrf()).with(user("test-user")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors[0].row").value(2))
 				.andExpect(jsonPath("$.errors[0].message").value("Quantity must be a non-negative integer."));
@@ -84,17 +86,19 @@ class ProductControllerTests {
 				new Product("MUG-01", "Ceramic Mug", "Kitchen", 8, new BigDecimal("12.50")));
 
 		mockMvc
-				.perform(get("/api/products/mug-01"))
+				.perform(get("/api/products/mug-01").with(user("test-user")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.sku").value("MUG-01"))
 				.andExpect(jsonPath("$.quantity").value(8));
-		mockMvc.perform(get("/api/products/UNKNOWN")).andExpect(status().isNotFound());
+		mockMvc.perform(get("/api/products/UNKNOWN").with(user("test-user"))).andExpect(status().isNotFound());
 	}
 
 	/** Rejects an import request when its required file part is absent. */
 	@Test
 	void rejectsImportWithoutFilePart() throws Exception {
-		mockMvc.perform(multipart("/api/products/import")).andExpect(status().isBadRequest());
+		mockMvc
+				.perform(multipart("/api/products/import").with(csrf()).with(user("test-user")))
+				.andExpect(status().isBadRequest());
 	}
 
 	/** Rejects an unterminated quoted field as invalid CSV rather than a server error. */
@@ -109,7 +113,7 @@ class ProductControllerTests {
 								.getBytes(StandardCharsets.UTF_8));
 
 		mockMvc
-				.perform(multipart("/api/products/import").file(file))
+				.perform(multipart("/api/products/import").file(file).with(csrf()).with(user("test-user")))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.errors[0].message").value("Malformed CSV syntax."));
 	}
@@ -121,7 +125,7 @@ class ProductControllerTests {
 		productRepository.save(new Product("B", "Beta", "Office", 1, new BigDecimal("2.00")));
 
 		mockMvc
-				.perform(get("/api/products").param("page", "0").param("size", "1"))
+				.perform(get("/api/products").param("page", "0").param("size", "1").with(user("test-user")))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.totalElements").value(2))
 				.andExpect(jsonPath("$.totalPages").value(2))
