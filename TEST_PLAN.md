@@ -14,10 +14,12 @@ between the UI, API, and PostgreSQL. Tests must use synthetic data only.
 | Backend application | `backend/src/test/java/com/example/aiproject/AiProjectApplicationTests.java` | JUnit, Spring Boot, in-memory H2 | Application context starts. |
 | Catalog integration | `backend/src/test/java/com/example/aiproject/product/ProductCatalogServiceTests.java` | JUnit, Spring Boot, H2, transaction rollback | Validate search, import rules, persistence, and invalid-file atomicity. |
 | HTTP integration | `backend/src/test/java/com/example/aiproject/product/ProductControllerTests.java` | Spring MockMvc, Spring Boot, H2, transaction rollback | Verify routing, status codes, JSON shape, and multipart uploads. |
+| Authentication integration | `backend/src/test/java/com/example/aiproject/security/AuthenticationTests.java` | Spring MockMvc, Spring Security, synthetic account | Verify session authentication, CSRF, session rotation, and logout. |
 | React behavior | `frontend/src/App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify user interactions and presentation of API outcomes. |
+| React authentication | `frontend/src/AuthApp.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify sign-in, session expiration, sign-out, and token usage. |
 | System smoke | Manual procedure below | Docker Compose, Nginx, PostgreSQL, browser | Check the actual containers and proxy together. Not currently automated. |
 
-As of this plan, the automated suite contains 19 backend test methods and six
+As of this plan, the automated suite contains 23 backend test methods and nine
 React tests. Some methods exercise several invalid inputs. The backend tests
 use H2, not PostgreSQL; mocked browser requests do not test a real network or
 browser rendering.
@@ -37,10 +39,12 @@ browser rendering.
 | B09 | Missing or overlong fields, wrong column count, invalid or out-of-range numbers | The file is rejected and no products are created. | Automated |
 | B10 | Invalid row alongside otherwise valid new and existing records | No new product is created and the existing quantity remains unchanged. | Automated |
 | B11 | Multipart success, missing file, validation errors, malformed quotes | Success returns counts; invalid requests return HTTP 400 and applicable row-level errors. | Automated |
+| B12 | Anonymous access, bad credentials, missing CSRF, login and logout | Access is denied when appropriate; login rotates the session and logout invalidates it. | Automated |
 | F01 | Search and page navigation | Results render; changing search returns to the first page. | Automated |
 | F02 | Select and upload a CSV successfully | Multipart request is sent, summary appears, and products refresh. | Automated |
 | F03 | Import rejected with row-level errors | Row details appear, the chosen file remains selected, and the catalog is not refreshed. | Automated |
 | F04 | Catalog HTTP failure or invalid JSON response shape | An error is shown instead of treating the response as a valid catalog. | Automated |
+| F05 | Sign-in, sign-out, bad credentials, expired session | The interface reflects session state and sends CSRF tokens with state-changing requests. | Automated |
 | S01 | Real browser, Compose proxy, PostgreSQL persistence | UI, upload, search, validation feedback, and restart persistence work together. | Manual; procedure below |
 
 ## Running automated checks
@@ -71,13 +75,15 @@ For a focused backend run, use for example
 
 Use a **disposable local database**, not a shared or important catalog. The
 following checks modify product records. Make sure localhost port 8080 is
-available, configure a local `DB_PASSWORD` as described in `README.md`, and run
+available, configure local `DB_PASSWORD`, `APP_USERNAME`, and `APP_PASSWORD`
+as described in `README.md`, and run
 `docker compose up --build -d` from the project root. Wait until the backend
 finishes starting; inspect `docker compose ps` and `docker compose logs backend`
 if requests fail.
 
-1. Open `http://localhost:8080`; confirm the inventory page loads without an
-   API error and the empty catalog state is shown in a new database.
+1. Open `http://localhost:8080`; sign in with the configured application
+   account. Confirm the inventory page loads without an API error and the
+   empty catalog state is shown in a new database.
 2. Download the sample CSV and upload it. Confirm the summary reports five
    created products. Search for `mug` and confirm `MUG-01` appears with its
    expected name, quantity, and price.
@@ -89,7 +95,8 @@ if requests fail.
 5. On the disposable stack, run `docker compose stop`, then
    `docker compose up -d`. After startup, search for `MUG-01` again and
    confirm the data persists.
-6. Check a narrow browser viewport and keyboard navigation: search, file
+6. Sign out and confirm the sign-in form reappears. Check a narrow browser
+   viewport and keyboard navigation: search, file
    selection, upload, and pagination controls should remain usable and
    display visible focus.
 
@@ -105,8 +112,9 @@ disposable and its removal is intended.
   verify layout, browser-specific behavior, or assistive technology output.
 - Test file-size limits, invalid encodings, concurrent imports of the same
   SKU, database write failures, and import performance on large files.
-- Add tests for authentication and authorization when those features exist;
-  the current application is intended for local development and has neither.
+- Add coverage for account management, fine-grained permissions, rate limiting,
+  and production HTTPS when those features are implemented. The current local
+  setup has one configured account and is not intended for public deployment.
 - Exercise a stable sort for pagination if an ordering guarantee is added;
   current tests only assert page sizes and totals, not ordering.
 

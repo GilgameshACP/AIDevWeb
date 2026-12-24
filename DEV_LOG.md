@@ -66,3 +66,8 @@
 
 - Added React sign-in, session-expiration handling, sign-out, and CSRF-protected imports.
 - Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.
+
+## 2026-12-24 — Local authenticated Compose setup
+
+- Wired required local account credentials into Compose and documented configuration, test coverage, and development-only limitations.
+- Verification: an isolated Compose stack passed anonymous-access denial, CSRF login, authenticated CSV import and search, and logout against PostgreSQL.
