@@ -28,12 +28,17 @@ remains in a Docker volume. Use the same password when restarting an existing
 volume. To change it, update the PostgreSQL user's password as well; changing
 the environment variable alone does not update an initialized database.
 
-This configuration is for local development only. It supports one configured
-in-memory account, not user registration or separate permissions, and Hibernate
-updates the schema automatically. The web port is bound to localhost;
-PostgreSQL and the backend are not published to the host. Do not expose this
-setup publicly: production requires HTTPS, secure cookies, account management,
-and protections such as sign-in rate limiting.
+This configuration is for local development only. On the first startup with
+an empty account table, the application creates a database-backed account from
+`APP_USERNAME` and `APP_PASSWORD`. Usernames are case-insensitive, and passwords
+are stored as hashes. These values do not change existing accounts on later
+starts; changing an environment variable is not a password reset.
+
+Flyway applies versioned schema migrations and preserves an existing catalog.
+Back up an important database before upgrading. The web port is bound to
+localhost; PostgreSQL and the backend are not published to the host. Do not
+expose this setup publicly: production requires HTTPS, secure cookies, account
+management, and protections such as sign-in rate limiting.
 
 ## IntelliJ setup
 

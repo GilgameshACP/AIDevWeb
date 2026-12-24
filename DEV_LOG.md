@@ -71,3 +71,9 @@
 
 - Wired required local account credentials into Compose and documented configuration, test coverage, and development-only limitations.
 - Verification: an isolated Compose stack passed anonymous-access denial, CSRF login, authenticated CSV import and search, and logout against PostgreSQL.
+
+## 2026-12-24 — Database-backed accounts
+
+- Added Flyway migrations for the existing product catalog and a database-backed account table; existing catalogs are baselined without deleting records.
+- Replaced the in-memory account with a case-insensitive database lookup and one-time bootstrap storing a password hash.
+- Verification: backend tests passed; an isolated populated PostgreSQL catalog survived migration and restart, and its initial account continued to authenticate after bootstrap settings changed.

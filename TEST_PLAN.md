@@ -15,11 +15,13 @@ between the UI, API, and PostgreSQL. Tests must use synthetic data only.
 | Catalog integration | `backend/src/test/java/com/example/aiproject/product/ProductCatalogServiceTests.java` | JUnit, Spring Boot, H2, transaction rollback | Validate search, import rules, persistence, and invalid-file atomicity. |
 | HTTP integration | `backend/src/test/java/com/example/aiproject/product/ProductControllerTests.java` | Spring MockMvc, Spring Boot, H2, transaction rollback | Verify routing, status codes, JSON shape, and multipart uploads. |
 | Authentication integration | `backend/src/test/java/com/example/aiproject/security/AuthenticationTests.java` | Spring MockMvc, Spring Security, synthetic account | Verify session authentication, CSRF, session rotation, and logout. |
+| Account persistence | `backend/src/test/java/com/example/aiproject/security/DatabaseAccountTests.java` | Spring Boot, H2, transaction rollback | Verify password hashing, canonical lookup, and one-time bootstrap. |
+| Schema migration | `backend/src/test/java/com/example/aiproject/security/LegacySchemaMigrationTests.java` | Flyway, isolated H2 database | Verify a pre-existing catalog survives account migrations. |
 | React behavior | `frontend/src/App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify user interactions and presentation of API outcomes. |
 | React authentication | `frontend/src/AuthApp.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify sign-in, session expiration, sign-out, and token usage. |
 | System smoke | Manual procedure below | Docker Compose, Nginx, PostgreSQL, browser | Check the actual containers and proxy together. Not currently automated. |
 
-As of this plan, the automated suite contains 23 backend test methods and nine
+As of this plan, the automated suite contains 28 backend test methods and nine
 React tests. Some methods exercise several invalid inputs. The backend tests
 use H2, not PostgreSQL; mocked browser requests do not test a real network or
 browser rendering.
@@ -40,6 +42,8 @@ browser rendering.
 | B10 | Invalid row alongside otherwise valid new and existing records | No new product is created and the existing quantity remains unchanged. | Automated |
 | B11 | Multipart success, missing file, validation errors, malformed quotes | Success returns counts; invalid requests return HTTP 400 and applicable row-level errors. | Automated |
 | B12 | Anonymous access, bad credentials, missing CSRF, login and logout | Access is denied when appropriate; login rotates the session and logout invalidates it. | Automated |
+| B13 | Initial account, password hash, canonical lookup, restart | An encoded account is created once and existing credentials are not overwritten. | Automated |
+| B14 | Populated pre-Flyway catalog | Migrations create the account table without changing existing products. | Automated on H2; PostgreSQL smoke verified separately |
 | F01 | Search and page navigation | Results render; changing search returns to the first page. | Automated |
 | F02 | Select and upload a CSV successfully | Multipart request is sent, summary appears, and products refresh. | Automated |
 | F03 | Import rejected with row-level errors | Row details appear, the chosen file remains selected, and the catalog is not refreshed. | Automated |
@@ -112,9 +116,9 @@ disposable and its removal is intended.
   verify layout, browser-specific behavior, or assistive technology output.
 - Test file-size limits, invalid encodings, concurrent imports of the same
   SKU, database write failures, and import performance on large files.
-- Add coverage for account management, fine-grained permissions, rate limiting,
-  and production HTTPS when those features are implemented. The current local
-  setup has one configured account and is not intended for public deployment.
+- Add coverage for account registration and recovery, fine-grained permissions,
+  rate limiting, and production HTTPS when those features are implemented. The
+  current local setup is not intended for public deployment.
 - Exercise a stable sort for pagination if an ordering guarantee is added;
   current tests only assert page sizes and totals, not ordering.
 
