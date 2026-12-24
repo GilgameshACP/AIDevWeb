@@ -28,3 +28,19 @@ defaults shown above; the password must be supplied.
 
 Run `.\gradlew.bat test` from `backend` to execute tests. Tests use an
 in-memory H2 database and do not require a running PostgreSQL server.
+
+## Product catalog API
+
+The backend supports product search, lookup by SKU, and CSV import:
+
+- `GET /api/products?q=mug&page=0&size=20` searches SKU, name, and category.
+- `GET /api/products/{sku}` retrieves one product (case-insensitive SKU).
+- `POST /api/products/import` accepts multipart form data with a `file` field.
+
+CSV imports require `sku,name,category,quantity,unitPrice` columns. SKUs are
+trimmed and normalized to uppercase; duplicate SKUs within a file and invalid
+values are rejected. Imports are atomic: if any row is invalid, no products
+from that file are changed. Valid imports create unknown SKUs and update
+existing products.
+
+`sample-products.csv` contains a small example upload.
