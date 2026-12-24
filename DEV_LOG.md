@@ -88,3 +88,8 @@
 
 - Added account creation with password confirmation, server validation feedback, and a return to sign-in after registration.
 - Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.
+
+## 2026-12-24 — Signup documentation and system checks
+
+- Documented shared-catalog behavior, registration rules, optional bootstrap credentials, and local-only limitations.
+- Verification: isolated PostgreSQL Compose stacks passed signup on both a migrated catalog and a fresh database; registered accounts persisted across restart.

@@ -10,35 +10,39 @@ PowerShell, choose a local development database password and start the stack:
 
 ```powershell
 $env:DB_PASSWORD = '<choose a database password>'
-$env:APP_USERNAME = '<choose an application username>'
-$env:APP_PASSWORD = '<choose a separate application password>'
 docker compose up --build -d
 ```
 
-Alternatively, put `DB_PASSWORD`, `APP_USERNAME`, and `APP_PASSWORD` in a
-root-level `.env` file, one `NAME=value` entry per line. That file is ignored
-by Git; values already set in your shell take precedence.
+Alternatively, put `DB_PASSWORD=<your local database password>` in a root-level
+`.env` file. That file is ignored by Git; values already set in your shell take
+precedence.
 
 Open [http://localhost:8080](http://localhost:8080). The database can take a
 short time to initialize on the first run; the UI may show a temporary error
-until the backend is ready. Sign in with the configured application account,
-then upload the downloadable sample CSV to try the
-catalog. Stop the containers with `docker compose down`; the PostgreSQL data
+until the backend is ready. Create an account and sign in, then upload the
+downloadable sample CSV to try the catalog. Stop the containers with
+`docker compose down`; the PostgreSQL data
 remains in a Docker volume. Use the same password when restarting an existing
 volume. To change it, update the PostgreSQL user's password as well; changing
 the environment variable alone does not update an initialized database.
 
-This configuration is for local development only. On the first startup with
-an empty account table, the application creates a database-backed account from
-`APP_USERNAME` and `APP_PASSWORD`. Usernames are case-insensitive, and passwords
-are stored as hashes. These values do not change existing accounts on later
-starts; changing an environment variable is not a password reset.
+This configuration is for local development only. Accounts use case-insensitive
+usernames and hashed passwords. All registered accounts can read and modify the
+same shared catalog; accounts do not isolate products.
+
+Optionally set both `APP_USERNAME` and `APP_PASSWORD` to bootstrap an account
+on the first startup when the account table is empty. This can preserve the
+sign-in credentials from the prior in-memory-account version during migration.
+These values do not change existing accounts on later starts; changing an
+environment variable is not a password reset. If neither is set, create the
+first account using signup.
 
 Flyway applies versioned schema migrations and preserves an existing catalog.
 Back up an important database before upgrading. The web port is bound to
 localhost; PostgreSQL and the backend are not published to the host. Do not
 expose this setup publicly: production requires HTTPS, secure cookies, account
-management, and protections such as sign-in rate limiting.
+recovery and verification, and protections such as signup and sign-in rate
+limiting.
 
 ## IntelliJ setup
 
@@ -55,17 +59,15 @@ before starting the application:
 $env:DB_URL = 'jdbc:postgresql://localhost:5432/ai_project'
 $env:DB_USER = 'postgres'
 $env:DB_PASSWORD = '<your database password>'
-$env:APP_USERNAME = '<choose an application username>'
-$env:APP_PASSWORD = '<choose a separate application password>'
 Set-Location 'J:\AI_Work\AI_Project\backend'
 .\gradlew.bat bootRun
 ```
 
 In IntelliJ, set the same environment variables in the Spring Boot run
 configuration for `AiProjectApplication`. The URL and username have the
-defaults shown above; the database password and application credentials must be
-supplied. Set `SESSION_COOKIE_SECURE=true` only when serving the application
-over HTTPS.
+defaults shown above; the database password must be supplied. The optional
+bootstrap credentials behave as described above. Set `SESSION_COOKIE_SECURE=true`
+only when serving the application over HTTPS.
 
 Run `.\gradlew.bat test` from `backend` to execute tests. Tests use an
 in-memory H2 database and do not require a running PostgreSQL server.
@@ -82,9 +84,14 @@ The backend supports product search, lookup by SKU, and CSV import:
 
 These endpoints require a signed-in session. `GET /api/auth/csrf` provides a
 session-bound CSRF token for `POST /api/auth/login` (form fields `username`
-and `password`), imports, and `POST /api/auth/logout`. Fetch a fresh token
-after login because authentication rotates the token. `GET /api/auth/session`
-reports the current session without disclosing credentials.
+and `password`), `POST /api/auth/register` (JSON fields `username` and
+`password`), imports, and `POST /api/auth/logout`. Registration returns HTTP
+201 but does not sign in automatically; invalid input returns 400 and a taken
+username returns 409. Usernames must contain 3-32 ASCII letters, digits, dots,
+underscores, or hyphens, beginning with a letter or digit. Passwords must have
+at least 12 characters and at most 72 UTF-8 bytes. Fetch a fresh token after
+login because authentication rotates the token. `GET /api/auth/session` reports
+the current session without disclosing credentials.
 
 CSV imports require `sku,name,category,quantity,unitPrice` columns. SKUs are
 trimmed and normalized to uppercase; duplicate SKUs within a file and invalid
