@@ -74,6 +74,13 @@ in-memory H2 database and do not require a running PostgreSQL server.
 See `TEST_PLAN.md` for the test structure, frontend commands, and Docker smoke
 test procedure.
 
+## Continuous integration
+
+GitHub Actions runs backend tests, frontend tests/build/lint, and container
+image builds for pushes to `master` and pull requests targeting `master`.
+The container job only builds images; it does not deploy or test a live
+PostgreSQL stack.
+
 ## Product catalog API
 
 The backend supports product search, lookup by SKU, and CSV import:

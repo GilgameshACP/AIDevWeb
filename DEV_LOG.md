@@ -93,3 +93,9 @@
 
 - Documented shared-catalog behavior, registration rules, optional bootstrap credentials, and local-only limitations.
 - Verification: isolated PostgreSQL Compose stacks passed signup on both a migrated catalog and a fresh database; registered accounts persisted across restart.
+
+## 2026-12-24 — GitHub Actions CI
+
+- Added independent backend, frontend, and container-build checks for `master` pushes and pull requests.
+- Pinned Actions to commit SHAs and verified the project checks and image builds locally.
+- No deployment or production credentials are configured.
