@@ -81,6 +81,21 @@
   white-space: pre-line;
 }
 
+.login-card .signup-help {
+  margin: 0;
+  font-size: 12px;
+}
+
+.login-card .login-notice {
+  color: #207344;
+}
+
+.login-card .mode-button {
+  margin-top: 0;
+  background: transparent;
+  color: var(--accent);
+}
+
 .account-bar,
 .account-error {
   width: min(1120px, calc(100% - 48px));

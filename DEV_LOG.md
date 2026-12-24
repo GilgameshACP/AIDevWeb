@@ -83,3 +83,8 @@
 - Added CSRF-protected signup with case-insensitive unique usernames, password hashing, input validation, and duplicate-conflict handling.
 - Made initial-account bootstrap optional when users will register themselves.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+
+## 2026-12-24 — Signup interface
+
+- Added account creation with password confirmation, server validation feedback, and a return to sign-in after registration.
+- Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.

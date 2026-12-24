@@ -1,4 +1,4 @@
-/** File summary: Tests sign-in, session expiry, and sign-out behavior in the React interface. */
+/** File summary: Tests signup, sign-in, session expiry, and sign-out in the React interface. */
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -98,5 +98,79 @@ describe('authentication interface', () => {
       'Your session has expired. Please sign in again.',
     )
     expect(screen.getByLabelText('Username')).toBeTruthy()
+  })
+
+  it('creates an account with CSRF protection and then prompts the user to sign in', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === '/api/auth/session') {
+        return jsonResponse({ authenticated: false, username: null })
+      }
+      if (String(input) === '/api/auth/csrf') {
+        return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+      }
+      expect(String(input)).toBe('/api/auth/register')
+      expect(new Headers(init?.headers).get('X-CSRF-TOKEN')).toBe('test-token')
+      expect(JSON.parse(String(init?.body))).toEqual({
+        username: 'new-user',
+        password: 'test-password-123',
+      })
+      return new Response(null, { status: 201 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<AuthApp />)
+
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }))
+    await user.type(screen.getByLabelText('Username'), 'new-user')
+    await user.type(screen.getByLabelText('Password'), 'test-password-123')
+    await user.type(screen.getByLabelText('Confirm password'), 'test-password-123')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('status')).toHaveProperty('textContent', 'Account created. Please sign in.')
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeTruthy()
+    expect(screen.getByLabelText('Password')).toHaveProperty('value', '')
+    expect(fetchMock.mock.calls.some(([input]) => String(input) === '/api/auth/login')).toBe(false)
+  })
+
+  it('shows a username conflict and keeps the signup form available', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input) === '/api/auth/session') {
+          return jsonResponse({ authenticated: false, username: null })
+        }
+        if (String(input) === '/api/auth/csrf') {
+          return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+        }
+        return jsonResponse({ message: 'Username is already in use.' }, 409)
+      }),
+    )
+    const user = userEvent.setup()
+    render(<AuthApp />)
+
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }))
+    await user.type(screen.getByLabelText('Username'), 'existing-user')
+    await user.type(screen.getByLabelText('Password'), 'test-password-123')
+    await user.type(screen.getByLabelText('Confirm password'), 'test-password-123')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Username is already in use.')
+    expect(screen.getByRole('button', { name: 'Create account' })).toBeTruthy()
+  })
+
+  it('rejects mismatched confirmation without sending a registration request', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse({ authenticated: false, username: null }))
+    vi.stubGlobal('fetch', fetchMock)
+    const user = userEvent.setup()
+    render(<AuthApp />)
+
+    await user.click(await screen.findByRole('button', { name: 'Create an account' }))
+    await user.type(screen.getByLabelText('Username'), 'new-user')
+    await user.type(screen.getByLabelText('Password'), 'test-password-123')
+    await user.type(screen.getByLabelText('Confirm password'), 'different-password')
+    await user.click(screen.getByRole('button', { name: 'Create account' }))
+
+    expect(screen.getByRole('alert')).toHaveProperty('textContent', 'Passwords do not match.')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })
