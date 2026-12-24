@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
@@ -75,9 +76,8 @@ class ProductCatalogServiceTests {
 	/** Rejects the entire file without persisting valid rows when another row is invalid. */
 	@Test
 	void rejectsFileWithoutChangingProductsWhenAnyRowIsInvalid() {
-		Product existing =
-				productRepository.save(
-						new Product("MUG-01", "Old Mug", "Kitchen", 2, new BigDecimal("9.00")));
+		productRepository.save(
+				new Product("MUG-01", "Old Mug", "Kitchen", 2, new BigDecimal("9.00")));
 		MockMultipartFile file =
 				csvFile(
 						"sku,name,category,quantity,unitPrice\n"
@@ -95,7 +95,146 @@ class ProductCatalogServiceTests {
 		assertThat(productRepository.findBySkuIgnoreCase("MUG-01"))
 				.get()
 				.extracting(Product::getQuantity)
-				.isEqualTo(existing.getQuantity());
+				.isEqualTo(2);
+	}
+
+	/** Accepts mixed-case, reordered headers and trims and normalizes product fields. */
+	@Test
+	void importsReorderedHeadersAndNormalizesFields() {
+		ProductImportResult result =
+				productCatalogService.importProducts(
+						csvFile(
+								"\uFEFF Name,UNITPRICE,Sku,Quantity,Category\n"
+										+ "  Brass Lamp  ,0.00, lamp-2 ,0, Lighting \n"));
+
+		assertThat(result).isEqualTo(new ProductImportResult(1, 1, 0));
+		Product product = productRepository.findBySkuIgnoreCase("LAMP-2").orElseThrow();
+		assertThat(product.getSku()).isEqualTo("LAMP-2");
+		assertThat(product.getName()).isEqualTo("Brass Lamp");
+		assertThat(product.getCategory()).isEqualTo("Lighting");
+		assertThat(product.getQuantity()).isZero();
+		assertThat(product.getUnitPrice()).isEqualByComparingTo("0.00");
+	}
+
+	/** Accepts supported maximum numeric values and updates the same SKU on reimport. */
+	@Test
+	void acceptsMaximumValuesAndReimportsWithoutDuplicates() {
+		MockMultipartFile file =
+				csvFile(
+						"sku,name,category,quantity,unitPrice\n"
+								+ "MAX,Maximum,Office,2147483647,9999999999.99\n");
+
+		assertThat(productCatalogService.importProducts(file))
+				.isEqualTo(new ProductImportResult(1, 1, 0));
+		assertThat(productCatalogService.importProducts(file))
+				.isEqualTo(new ProductImportResult(1, 0, 1));
+		assertThat(productRepository.count()).isEqualTo(1);
+		Product product = productRepository.findBySkuIgnoreCase("MAX").orElseThrow();
+		assertThat(product.getQuantity()).isEqualTo(Integer.MAX_VALUE);
+		assertThat(product.getUnitPrice()).isEqualByComparingTo("9999999999.99");
+	}
+
+	/** Rejects an empty file, a header-only file, and invalid or duplicate headers. */
+	@Test
+	void rejectsMissingOrInvalidHeaders() {
+		List<String> invalidFiles =
+				List.of(
+						"",
+						"sku,name,category,quantity,unitPrice\n",
+						"sku,name,category,quantity\nA,Item,Office,1\n",
+						"sku,SKU,name,category,quantity,unitPrice\nA,A,Item,Office,1,1.00\n");
+
+		for (String csv : invalidFiles) {
+			ProductImportException exception =
+					assertThrows(
+							ProductImportException.class,
+							() -> productCatalogService.importProducts(csvFile(csv)));
+			assertThat(exception.getErrors()).isNotEmpty();
+		}
+		assertThat(productRepository.count()).isZero();
+	}
+
+	/** Rejects duplicate SKUs regardless of case, without saving either row. */
+	@Test
+	void rejectsDuplicateSkusCaseInsensitively() {
+		ProductImportException exception =
+				assertThrows(
+						ProductImportException.class,
+						() ->
+								productCatalogService.importProducts(
+										csvFile(
+												"sku,name,category,quantity,unitPrice\n"
+														+ "MUG-01,Mug,Kitchen,1,1.00\n"
+														+ " mug-01 ,Other,Kitchen,2,2.00\n")));
+
+		assertThat(exception.getErrors())
+				.anySatisfy(
+						error -> {
+							assertThat(error.row()).isEqualTo(3);
+							assertThat(error.message()).contains("more than once");
+						});
+		assertThat(productRepository.count()).isZero();
+	}
+
+	/** Rejects malformed row lengths and invalid required or numeric field values. */
+	@Test
+	void rejectsInvalidProductValuesAndRowLengths() {
+		List<String> invalidRows =
+				List.of(
+						"ONE,Item,Office,1",
+						",Item,Office,1,1.00",
+						"ONE,,Office,1,1.00",
+						"ONE,Item,,1,1.00",
+						"ONE,Item,Office,1.5,1.00",
+						"ONE,Item,Office,2147483648,1.00",
+						"ONE,Item,Office,1,-1.00",
+						"ONE,Item,Office,1,1.234",
+						"ONE,Item,Office,1,10000000000.00");
+
+		for (String row : invalidRows) {
+			ProductImportException exception =
+					assertThrows(
+							ProductImportException.class,
+							() ->
+									productCatalogService.importProducts(
+											csvFile("sku,name,category,quantity,unitPrice\n" + row + "\n")));
+			assertThat(exception.getErrors()).as("CSV row: %s", row).isNotEmpty();
+		}
+		assertThat(productRepository.count()).isZero();
+	}
+
+	/** Rejects text that exceeds the product column length limits. */
+	@Test
+	void rejectsOverlongProductFields() {
+		ProductImportException exception =
+				assertThrows(
+						ProductImportException.class,
+						() ->
+								productCatalogService.importProducts(
+										csvFile(
+												"sku,name,category,quantity,unitPrice\n"
+														+ "S".repeat(65)
+														+ ","
+														+ "N".repeat(201)
+														+ ","
+														+ "C".repeat(101)
+														+ ",1,1.00\n")));
+
+		assertThat(exception.getErrors()).hasSize(3);
+		assertThat(productRepository.count()).isZero();
+	}
+
+	/** Returns all records for a blank query and respects requested pagination. */
+	@Test
+	void paginatesBlankSearch() {
+		productRepository.save(new Product("A", "A", "Office", 1, new BigDecimal("1.00")));
+		productRepository.save(new Product("B", "B", "Office", 1, new BigDecimal("2.00")));
+
+		Page<Product> results = productCatalogService.searchProducts("  ", PageRequest.of(0, 1));
+
+		assertThat(results.getTotalElements()).isEqualTo(2);
+		assertThat(results.getTotalPages()).isEqualTo(2);
+		assertThat(results.getContent()).hasSize(1);
 	}
 
 	/**

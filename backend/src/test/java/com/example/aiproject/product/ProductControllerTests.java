@@ -76,4 +76,55 @@ class ProductControllerTests {
 				.andExpect(jsonPath("$.errors[0].row").value(2))
 				.andExpect(jsonPath("$.errors[0].message").value("Quantity must be a non-negative integer."));
 	}
+
+	/** Returns a matching SKU regardless of letter case and a 404 for an unknown SKU. */
+	@Test
+	void retrievesProductsAndReportsMissingSkus() throws Exception {
+		productRepository.save(
+				new Product("MUG-01", "Ceramic Mug", "Kitchen", 8, new BigDecimal("12.50")));
+
+		mockMvc
+				.perform(get("/api/products/mug-01"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.sku").value("MUG-01"))
+				.andExpect(jsonPath("$.quantity").value(8));
+		mockMvc.perform(get("/api/products/UNKNOWN")).andExpect(status().isNotFound());
+	}
+
+	/** Rejects an import request when its required file part is absent. */
+	@Test
+	void rejectsImportWithoutFilePart() throws Exception {
+		mockMvc.perform(multipart("/api/products/import")).andExpect(status().isBadRequest());
+	}
+
+	/** Rejects an unterminated quoted field as invalid CSV rather than a server error. */
+	@Test
+	void reportsMalformedCsvOverHttp() throws Exception {
+		MockMultipartFile file =
+				new MockMultipartFile(
+						"file",
+						"products.csv",
+						"text/csv",
+						"sku,name,category,quantity,unitPrice\nMUG-01,\"Unclosed"
+								.getBytes(StandardCharsets.UTF_8));
+
+		mockMvc
+				.perform(multipart("/api/products/import").file(file))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].message").value("Malformed CSV syntax."));
+	}
+
+	/** Returns page metadata and only the requested number of search results. */
+	@Test
+	void paginatesSearchOverHttp() throws Exception {
+		productRepository.save(new Product("A", "Alpha", "Office", 1, new BigDecimal("1.00")));
+		productRepository.save(new Product("B", "Beta", "Office", 1, new BigDecimal("2.00")));
+
+		mockMvc
+				.perform(get("/api/products").param("page", "0").param("size", "1"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.totalElements").value(2))
+				.andExpect(jsonPath("$.totalPages").value(2))
+				.andExpect(jsonPath("$.content.length()").value(1));
+	}
 }

@@ -15,6 +15,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import org.apache.commons.csv.CSVException;
 import org.apache.commons.csv.CSVFormat;
 import org.apache.commons.csv.CSVParser;
 import org.apache.commons.csv.CSVRecord;
@@ -130,7 +131,20 @@ public class ProductCatalogService {
 						.setIgnoreEmptyLines(true)
 						.get()
 						.parse(new InputStreamReader(file.getInputStream(), StandardCharsets.UTF_8))) {
-			List<CSVRecord> records = parser.getRecords();
+			List<CSVRecord> records;
+			try {
+				records = parser.getRecords();
+			} catch (UncheckedIOException exception) {
+				if (exception.getCause() instanceof CSVException) {
+					throw new ProductImportException(
+							List.of(
+									new ProductImportError(
+											Math.max(1, parser.getCurrentLineNumber()),
+											"",
+											"Malformed CSV syntax.")));
+				}
+				throw exception;
+			}
 			if (records.isEmpty()) {
 				throw new ProductImportException(
 						List.of(new ProductImportError(1, "", "The uploaded CSV file is empty.")));
@@ -196,7 +210,7 @@ public class ProductCatalogService {
 		for (int index = 0; index < header.size(); index++) {
 			String column = header.get(index).toLowerCase(Locale.ROOT);
 			if (index == 0 && column.startsWith("\uFEFF")) {
-				column = column.substring(1);
+				column = column.substring(1).trim();
 			}
 			Integer previousIndex = indexes.putIfAbsent(column, index);
 			if (previousIndex != null) {

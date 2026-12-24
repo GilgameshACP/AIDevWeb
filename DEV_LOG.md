@@ -40,3 +40,9 @@
 ## 2026-12-24 — Local Compose password configuration
 
 - Documented and ignored the root `.env` file so local database credentials stay out of version control.
+
+## 2026-12-24 — Backend regression coverage
+
+- Expanded CSV validation, normalization, numeric-boundary, duplicate-SKU, search, pagination, and HTTP contract tests.
+- Fixed BOM-prefixed headers with whitespace and report malformed CSV syntax as a validation error.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.
