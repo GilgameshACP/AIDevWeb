@@ -1,4 +1,4 @@
-/** File summary: Creates the initial configured account only when the account table is empty. */
+/** File summary: Optionally creates an initial configured account when the account table is empty. */
 package com.example.aiproject.security;
 
 import java.nio.charset.StandardCharsets;
@@ -44,6 +44,12 @@ public class AccountBootstrap implements ApplicationRunner {
 	@Override
 	@Transactional
 	public void run(ApplicationArguments arguments) {
+		if (username.isBlank() && password.isBlank()) {
+			return;
+		}
+		if (username.isBlank() || password.isBlank()) {
+			throw new IllegalStateException("Set both APP_USERNAME and APP_PASSWORD, or neither.");
+		}
 		if (accounts.count() != 0) {
 			return;
 		}

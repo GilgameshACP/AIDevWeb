@@ -77,3 +77,9 @@
 - Added Flyway migrations for the existing product catalog and a database-backed account table; existing catalogs are baselined without deleting records.
 - Replaced the in-memory account with a case-insensitive database lookup and one-time bootstrap storing a password hash.
 - Verification: backend tests passed; an isolated populated PostgreSQL catalog survived migration and restart, and its initial account continued to authenticate after bootstrap settings changed.
+
+## 2026-12-24 — Account registration API
+
+- Added CSRF-protected signup with case-insensitive unique usernames, password hashing, input validation, and duplicate-conflict handling.
+- Made initial-account bootstrap optional when users will register themselves.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.

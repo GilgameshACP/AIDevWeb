@@ -5,6 +5,7 @@ import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -29,6 +30,8 @@ public class SecurityConfiguration {
 						authorization ->
 								authorization
 										.dispatcherTypeMatchers(DispatcherType.ERROR)
+										.permitAll()
+										.requestMatchers(HttpMethod.POST, "/api/auth/register")
 										.permitAll()
 										.requestMatchers("/api/auth/csrf", "/api/auth/session", "/api/auth/login")
 										.permitAll()

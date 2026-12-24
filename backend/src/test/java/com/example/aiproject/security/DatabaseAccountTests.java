@@ -69,6 +69,26 @@ class DatabaseAccountTests {
 		assertThat(accounts.count()).isZero();
 	}
 
+	/** Allows an empty database to start without optional bootstrap credentials. */
+	@Test
+	void allowsNoBootstrapCredentials() {
+		accounts.deleteAll();
+		accounts.flush();
+		AccountBootstrap bootstrap = new AccountBootstrap(accounts, passwordEncoder, "", "");
+
+		bootstrap.run(new DefaultApplicationArguments());
+
+		assertThat(accounts.count()).isZero();
+	}
+
+	/** Rejects an incomplete optional bootstrap configuration. */
+	@Test
+	void rejectsIncompleteBootstrapCredentials() {
+		AccountBootstrap bootstrap = new AccountBootstrap(accounts, passwordEncoder, "username", "");
+
+		assertThrows(IllegalStateException.class, () -> bootstrap.run(new DefaultApplicationArguments()));
+	}
+
 	/** Rejects attempts to load an unknown database account. */
 	@Test
 	void rejectsUnknownAccount() {
