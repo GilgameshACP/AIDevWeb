@@ -13,4 +13,9 @@
 - Made imports all-or-nothing: invalid files report row errors and do not change product records.
 - Added a sample product CSV and API documentation.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+
+## 2026-12-24 — Product API integration tests
+
+- Added HTTP-level tests for product search, successful CSV imports, and row-level validation responses.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.
 - Next: add a React interface for importing and searching products.
