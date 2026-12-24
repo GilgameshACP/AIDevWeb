@@ -18,4 +18,9 @@
 
 - Added HTTP-level tests for product search, successful CSV imports, and row-level validation responses.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
-- Next: add a React interface for importing and searching products.
+
+## 2026-12-24 — Database schema initialization
+
+- Enabled Hibernate schema updates so the PostgreSQL application creates the product table on startup.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+- Next: complete the React interface for importing and searching products.
