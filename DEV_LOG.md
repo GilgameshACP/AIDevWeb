@@ -46,3 +46,8 @@
 - Expanded CSV validation, normalization, numeric-boundary, duplicate-SKU, search, pagination, and HTTP contract tests.
 - Fixed BOM-prefixed headers with whitespace and report malformed CSV syntax as a validation error.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+
+## 2026-12-24 — React behavior tests
+
+- Added Vitest and React Testing Library coverage for search, pagination, CSV upload, validation feedback, and server failures.
+- Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.

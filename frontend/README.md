@@ -8,3 +8,4 @@ development server proxies `/api` requests to the Spring Boot backend at
 `http://localhost:8080`.
 
 Build the production bundle with `npm run build`.
+Run the React behavior tests with `npm test` and the linter with `npm run lint`.
