@@ -1,0 +1,10 @@
+# Product inventory frontend
+
+The React and TypeScript frontend supports product search, paginated results,
+CSV upload, and row-level validation feedback.
+
+Run `npm install` once, then start the Vite server with `npm run dev`. The Vite
+development server proxies `/api` requests to the Spring Boot backend at
+`http://localhost:8080`.
+
+Build the production bundle with `npm run build`.

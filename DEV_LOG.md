@@ -23,4 +23,10 @@
 
 - Enabled Hibernate schema updates so the PostgreSQL application creates the product table on startup.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
-- Next: complete the React interface for importing and searching products.
+
+## 2026-12-24 — React inventory interface
+
+- Added a React and TypeScript inventory screen with paginated search, CSV upload, import summaries, and row validation feedback.
+- Configured Vite to proxy API requests to the Spring Boot backend and added a downloadable sample CSV.
+- Verification: `Set-Location frontend; npm.cmd run build` and `npm.cmd run lint` — passed.
+- Verification: `Set-Location backend; .\gradlew.bat test` — passed.

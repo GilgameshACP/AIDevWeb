@@ -43,4 +43,11 @@ values are rejected. Imports are atomic: if any row is invalid, no products
 from that file are changed. Valid imports create unknown SKUs and update
 existing products.
 
-`sample-products.csv` contains a small example upload.
+`frontend/public/sample-products.csv` contains a small example upload.
+
+## Frontend
+
+The React and TypeScript frontend lives in `frontend`. Start the backend with
+`Set-Location backend; .\gradlew.bat bootRun`, then start the frontend in a
+separate terminal with `Set-Location frontend; npm install; npm run dev`. The
+Vite development server proxies `/api` requests to the backend on port 8080.
