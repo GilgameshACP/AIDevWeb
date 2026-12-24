@@ -1,0 +1,120 @@
+# Inventory Application Test Plan
+
+## Objectives and scope
+
+Verify that catalog data can be imported, validated, stored, retrieved, and
+displayed without partial updates from an invalid CSV. Cover the Spring Boot
+API and persistence, the React interaction flow, and the Docker integration
+between the UI, API, and PostgreSQL. Tests must use synthetic data only.
+
+## Test structure
+
+| Layer | Location | Tools and isolation | Purpose |
+| --- | --- | --- | --- |
+| Backend application | `backend/src/test/java/com/example/aiproject/AiProjectApplicationTests.java` | JUnit, Spring Boot, in-memory H2 | Application context starts. |
+| Catalog integration | `backend/src/test/java/com/example/aiproject/product/ProductCatalogServiceTests.java` | JUnit, Spring Boot, H2, transaction rollback | Validate search, import rules, persistence, and invalid-file atomicity. |
+| HTTP integration | `backend/src/test/java/com/example/aiproject/product/ProductControllerTests.java` | Spring MockMvc, Spring Boot, H2, transaction rollback | Verify routing, status codes, JSON shape, and multipart uploads. |
+| React behavior | `frontend/src/App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify user interactions and presentation of API outcomes. |
+| System smoke | Manual procedure below | Docker Compose, Nginx, PostgreSQL, browser | Check the actual containers and proxy together. Not currently automated. |
+
+As of this plan, the automated suite contains 19 backend test methods and six
+React tests. Some methods exercise several invalid inputs. The backend tests
+use H2, not PostgreSQL; mocked browser requests do not test a real network or
+browser rendering.
+
+## Automated coverage matrix
+
+| ID | Area and inputs | Expected result | Status |
+| --- | --- | --- | --- |
+| B01 | Application context startup | Spring application starts with the H2 test configuration. | Automated |
+| B02 | Blank and partial case-insensitive catalog search; pagination | Matching products and correct page totals are returned. | Automated |
+| B03 | Existing and missing SKU lookup | Case-insensitive match returns the product; a missing SKU returns HTTP 404. | Automated |
+| B04 | New and existing SKUs in one file; quoted commas | Correct products are created or updated and summary counts match. | Automated |
+| B05 | Reordered, mixed-case headers; UTF-8 BOM; surrounding whitespace | Required columns are recognized and product fields are normalized. | Automated |
+| B06 | Zero and maximum supported quantity and price; reimport | Boundary values persist, and reimport updates rather than duplicates a SKU. | Automated |
+| B07 | Empty file, header-only file, missing or duplicate header | The import is rejected with validation errors and no products are created. | Automated |
+| B08 | Duplicate SKUs differing only by case or whitespace | The duplicate row is reported and the entire file is rejected. | Automated |
+| B09 | Missing or overlong fields, wrong column count, invalid or out-of-range numbers | The file is rejected and no products are created. | Automated |
+| B10 | Invalid row alongside otherwise valid new and existing records | No new product is created and the existing quantity remains unchanged. | Automated |
+| B11 | Multipart success, missing file, validation errors, malformed quotes | Success returns counts; invalid requests return HTTP 400 and applicable row-level errors. | Automated |
+| F01 | Search and page navigation | Results render; changing search returns to the first page. | Automated |
+| F02 | Select and upload a CSV successfully | Multipart request is sent, summary appears, and products refresh. | Automated |
+| F03 | Import rejected with row-level errors | Row details appear, the chosen file remains selected, and the catalog is not refreshed. | Automated |
+| F04 | Catalog HTTP failure or invalid JSON response shape | An error is shown instead of treating the response as a valid catalog. | Automated |
+| S01 | Real browser, Compose proxy, PostgreSQL persistence | UI, upload, search, validation feedback, and restart persistence work together. | Manual; procedure below |
+
+## Running automated checks
+
+From the project root, using Java 21 and Node.js compatible with the frontend
+dependencies:
+
+```powershell
+Set-Location backend
+.\gradlew.bat test
+Set-Location ..\frontend
+npm ci
+npm test
+npm run build
+npm run lint
+```
+
+`npm ci` installs the locked frontend dependencies; it is only needed before
+the first frontend run or after dependencies change. The backend HTML test
+report is `backend\build\reports\tests\test\index.html`. The H2 test database is
+in memory and does not require the Docker stack.
+
+For a focused backend run, use for example
+`.\gradlew.bat test --tests '*ProductControllerTests'` from `backend`. Run
+`npm test` from `frontend` for the frontend suite.
+
+## Manual system smoke test
+
+Use a **disposable local database**, not a shared or important catalog. The
+following checks modify product records. Make sure localhost port 8080 is
+available, configure a local `DB_PASSWORD` as described in `README.md`, and run
+`docker compose up --build -d` from the project root. Wait until the backend
+finishes starting; inspect `docker compose ps` and `docker compose logs backend`
+if requests fail.
+
+1. Open `http://localhost:8080`; confirm the inventory page loads without an
+   API error and the empty catalog state is shown in a new database.
+2. Download the sample CSV and upload it. Confirm the summary reports five
+   created products. Search for `mug` and confirm `MUG-01` appears with its
+   expected name, quantity, and price.
+3. Upload the same file again. Confirm the summary reports five updates and
+   that the catalog still has five products.
+4. In a separate copy of the CSV, set a row's quantity to `-1`, upload it,
+   and confirm a row error is displayed. Verify the previously imported
+   product's quantity is unchanged.
+5. On the disposable stack, run `docker compose stop`, then
+   `docker compose up -d`. After startup, search for `MUG-01` again and
+   confirm the data persists.
+6. Check a narrow browser viewport and keyboard navigation: search, file
+   selection, upload, and pagination controls should remain usable and
+   display visible focus.
+
+`docker compose down` stops and removes the containers but preserves the
+database volume. Do not remove a volume unless its data is known to be
+disposable and its removal is intended.
+
+## Known gaps and future additions
+
+- Automate real PostgreSQL and Compose integration in an isolated CI
+  environment; H2 cannot establish PostgreSQL-specific behavior.
+- Add browser-driven end-to-end and accessibility checks; jsdom does not
+  verify layout, browser-specific behavior, or assistive technology output.
+- Test file-size limits, invalid encodings, concurrent imports of the same
+  SKU, database write failures, and import performance on large files.
+- Add tests for authentication and authorization when those features exist;
+  the current application is intended for local development and has neither.
+- Exercise a stable sort for pagination if an ordering guarantee is added;
+  current tests only assert page sizes and totals, not ordering.
+
+## Completion criteria
+
+Relevant automated checks pass with no failing tests, and changes to an API or
+import rule include corresponding regression cases. For changes to Docker,
+PostgreSQL, proxying, or the end-to-end upload flow, run the manual system
+smoke test against a disposable environment and record the outcome in
+`DEV_LOG.md`. Document any skipped checks and their reason rather than
+reporting them as passed.

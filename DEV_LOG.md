@@ -51,3 +51,7 @@
 
 - Added Vitest and React Testing Library coverage for search, pagination, CSV upload, validation feedback, and server failures.
 - Verification: `Set-Location frontend; npm.cmd test`, `npm.cmd run build`, and `npm.cmd run lint` — passed.
+
+## 2026-12-24 — Test plan
+
+- Documented the test layers, coverage matrix, commands, manual Docker smoke procedure, limitations, and completion criteria in `TEST_PLAN.md`.

@@ -54,6 +54,8 @@ defaults shown above; the password must be supplied.
 
 Run `.\gradlew.bat test` from `backend` to execute tests. Tests use an
 in-memory H2 database and do not require a running PostgreSQL server.
+See `TEST_PLAN.md` for the test structure, frontend commands, and Docker smoke
+test procedure.
 
 ## Product catalog API
 
