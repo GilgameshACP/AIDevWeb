@@ -1,0 +1,30 @@
+# AI Project
+
+The backend is a Spring Boot application using Java 21, Gradle and PostgreSQL.
+The frontend has not been set up yet.
+
+## IntelliJ setup
+
+Open this directory in IntelliJ, then import `backend\build.gradle` as a Gradle
+project. Select a Java 21 JDK for the project and Gradle.
+
+## Run the backend
+
+Install and start PostgreSQL, create a database named `ai_project`, and give
+your database user access to it. In PowerShell, set the connection details
+before starting the application:
+
+```powershell
+$env:DB_URL = 'jdbc:postgresql://localhost:5432/ai_project'
+$env:DB_USER = 'postgres'
+$env:DB_PASSWORD = '<your database password>'
+Set-Location 'J:\AI_Work\AI_Project\backend'
+.\gradlew.bat bootRun
+```
+
+In IntelliJ, set the same environment variables in the Spring Boot run
+configuration for `AiProjectApplication`. The URL and username have the
+defaults shown above; the password must be supplied.
+
+Run `.\gradlew.bat test` from `backend` to execute tests. Tests use an
+in-memory H2 database and do not require a running PostgreSQL server.
