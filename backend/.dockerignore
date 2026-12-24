@@ -1,0 +1,8 @@
+# File summary: Excludes local build artifacts and IDE files from the backend image context.
+.gradle
+build
+.idea
+.classpath
+.project
+.settings
+HELP.md

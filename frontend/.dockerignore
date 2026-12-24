@@ -1,0 +1,6 @@
+# File summary: Excludes local dependencies and build artifacts from the frontend image context.
+node_modules
+dist
+.git
+.idea
+*.tsbuildinfo

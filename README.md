@@ -1,7 +1,29 @@
 # AI Project
 
 The backend is a Spring Boot application using Java 21, Gradle and PostgreSQL.
-The frontend has not been set up yet.
+The frontend is a React and TypeScript application.
+
+## Run with Docker Compose
+
+Install Docker Desktop and start its engine. From the project root in
+PowerShell, choose a local development database password and start the stack:
+
+```powershell
+$env:DB_PASSWORD = '<choose a local development password>'
+docker compose up --build -d
+```
+
+Open [http://localhost:8080](http://localhost:8080). The database can take a
+short time to initialize on the first run; the UI may show a temporary error
+until the backend is ready. Upload the downloadable sample CSV to try the
+catalog. Stop the containers with `docker compose down`; the PostgreSQL data
+remains in a Docker volume. Use the same password when restarting an existing
+volume. To change it, update the PostgreSQL user's password as well; changing
+the environment variable alone does not update an initialized database.
+
+This configuration is for local development only. It has no application
+authentication, and Hibernate updates the schema automatically. The web port
+is bound to localhost; PostgreSQL and the backend are not published to the host.
 
 ## IntelliJ setup
 

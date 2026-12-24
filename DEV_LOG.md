@@ -30,3 +30,9 @@
 - Configured Vite to proxy API requests to the Spring Boot backend and added a downloadable sample CSV.
 - Verification: `Set-Location frontend; npm.cmd run build` and `npm.cmd run lint` — passed.
 - Verification: `Set-Location backend; .\gradlew.bat test` — passed.
+
+## 2026-12-24 — Local Docker Compose stack
+
+- Added multi-stage images for the Spring Boot backend and React frontend, with Nginx routing `/api` requests to the backend.
+- Added PostgreSQL with a persistent volume, database readiness checks, and a required local password; documented the local-only setup.
+- Verification: built and started an isolated Compose stack, imported the sample CSV, searched through the frontend proxy, and confirmed data persisted across a restart.
