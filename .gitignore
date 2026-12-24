@@ -1,0 +1,2 @@
+# File summary: Keeps local environment secrets out of version control.
+/.env

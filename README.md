@@ -13,6 +13,10 @@ $env:DB_PASSWORD = '<choose a local development password>'
 docker compose up --build -d
 ```
 
+Alternatively, put `DB_PASSWORD=<your local development password>` in a
+root-level `.env` file. That file is ignored by Git; an existing `DB_PASSWORD`
+in your shell takes precedence over it.
+
 Open [http://localhost:8080](http://localhost:8080). The database can take a
 short time to initialize on the first run; the UI may show a temporary error
 until the backend is ready. Upload the downloadable sample CSV to try the

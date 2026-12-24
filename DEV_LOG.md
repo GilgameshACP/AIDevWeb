@@ -36,3 +36,7 @@
 - Added multi-stage images for the Spring Boot backend and React frontend, with Nginx routing `/api` requests to the backend.
 - Added PostgreSQL with a persistent volume, database readiness checks, and a required local password; documented the local-only setup.
 - Verification: built and started an isolated Compose stack, imported the sample CSV, searched through the frontend proxy, and confirmed data persisted across a restart.
+
+## 2026-12-24 — Local Compose password configuration
+
+- Documented and ignored the root `.env` file so local database credentials stay out of version control.
