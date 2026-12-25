@@ -3,27 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fetchCsrfToken } from './auth'
 import { isRecord, readErrorMessage } from './apiErrors'
-
-type Amount = number | string
-type TransactionLine = {
-  sku: string
-  productName: string
-  category: string
-  quantity: number
-  purchaseUnitPrice?: Amount
-  unitPrice: Amount
-  lineTotal: Amount
-}
-type Transaction = {
-  id: number
-  reference: string
-  createdAt: string
-  subtotal: Amount
-  taxRate: Amount
-  tax: Amount
-  total: Amount
-  items: TransactionLine[]
-}
+import { formatAmount, parseTransaction } from './transactionModels'
+import type { Transaction } from './transactionModels'
+import TransactionDetail from './TransactionDetail'
 type TransactionSheetsProps = {
   kind: 'sales' | 'purchases'
   onSessionExpired: () => void
@@ -37,12 +19,11 @@ const sheetTypes = {
     description: 'Record orders and deduct sold quantities from stock.',
     fileLabel: 'Choose a sales CSV file',
     importLabel: 'Import sales sheet',
-    help: 'Columns: orderNumber, sku, quantity, unitPrice (pre-tax selling price). Rows sharing an order number form one sale. Tax is 13%. Invalid sheets do not change stock.',
+    help: 'Detailed sheets include company, date, orderId, productId, productName, specification, quantity, unitPrice, totalPriceBeforeTax, tax, and totalPriceAfterTax. Specification is optional; the three calculated amounts may be left blank. Rows sharing an order ID form one sale. Tax is 13%.',
     sample: '/sample-sales.csv',
     sampleLabel: 'Download sample sales CSV',
     historyTitle: 'Sales history',
     empty: 'No sales recorded yet.',
-    referenceKey: 'orderNumber',
     referenceLabel: 'Order',
     countKey: 'ordersCreated',
     countLabel: 'orders',
@@ -53,57 +34,16 @@ const sheetTypes = {
     description: 'Record purchases, replenish stock, and add new products.',
     fileLabel: 'Choose a purchase CSV file',
     importLabel: 'Import purchase sheet',
-    help: 'Columns: receiptNumber, sku, name, category, quantity, unitPrice (pre-tax purchase price). Name and category are required for new products; existing names and categories are unchanged. The latest received price becomes the catalog purchase price. Rows sharing a receipt number form one receipt; each receipt number must be new. Tax is 13%. Invalid sheets do not change stock.',
+    help: 'Detailed sheets include company, date, orderId, productId, productName, specification, quantity, unitPrice, totalPriceBeforeTax, tax, and totalPriceAfterTax. Specification is optional; the three calculated amounts may be left blank. Rows sharing an order ID form one receipt. Tax is 13%.',
     sample: '/sample-purchases.csv',
     sampleLabel: 'Download sample purchase CSV',
     historyTitle: 'Purchase history',
     empty: 'No purchase receipts recorded yet.',
-    referenceKey: 'receiptNumber',
     referenceLabel: 'Receipt',
     countKey: 'receiptsCreated',
     countLabel: 'receipts',
   },
 } as const
-
-/** Checks a monetary value returned by the API. */
-function isAmount(value: unknown): value is Amount {
-  return (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) ||
-    (typeof value === 'number' && Number.isFinite(value))
-}
-
-/** Checks a transaction line before rendering the historical snapshot. */
-function isTransactionLine(value: unknown, kind: TransactionSheetsProps['kind']): value is TransactionLine {
-  return isRecord(value) && typeof value.sku === 'string' &&
-    typeof value.productName === 'string' && typeof value.category === 'string' &&
-    typeof value.quantity === 'number' && (kind === 'purchases' || isAmount(value.purchaseUnitPrice)) &&
-    isAmount(value.unitPrice) && isAmount(value.lineTotal)
-}
-
-/** Validates and normalizes a historical transaction returned by the API. */
-function parseTransaction(value: unknown, kind: TransactionSheetsProps['kind']): Transaction {
-  const referenceKey = sheetTypes[kind].referenceKey
-  if (!(isRecord(value) && typeof value.id === 'number' &&
-    typeof value[referenceKey] === 'string' && typeof value.createdAt === 'string' &&
-    isAmount(value.subtotal) && isAmount(value.taxRate) && isAmount(value.tax) && isAmount(value.total) &&
-    Array.isArray(value.items) && value.items.every((item: unknown) => isTransactionLine(item, kind)))) {
-    throw new Error(`The server returned unexpected ${kind === 'sales' ? 'sale' : 'purchase'} details.`)
-  }
-  return {
-    id: value.id,
-    reference: value[referenceKey],
-    createdAt: value.createdAt,
-    subtotal: value.subtotal,
-    taxRate: value.taxRate,
-    tax: value.tax,
-    total: value.total,
-    items: value.items,
-  }
-}
-
-/** Formats a recorded monetary amount. */
-function formatAmount(value: Amount): string {
-  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(Number(value))
-}
 
 /** Renders sheet import, history, and individual transaction details. */
 function TransactionSheets({ kind, onSessionExpired, onImported }: TransactionSheetsProps) {
@@ -295,26 +235,7 @@ function TransactionSheets({ kind, onSessionExpired, onImported }: TransactionSh
 
       {selectedId !== null && !selected && !detailError && <p>Loading {config.referenceLabel.toLowerCase()} details…</p>}
       {detailError && <p className="message error-message" role="alert">{detailError}</p>}
-      {selected && (
-        <section className="sales-detail" aria-label={`${config.referenceLabel} ${selected.reference} details`}>
-          <h2>{config.referenceLabel} {selected.reference}</h2>
-          <div className="table-wrapper">
-            <table>
-              <thead><tr><th scope="col">Product</th><th scope="col">SKU</th><th scope="col">Quantity</th><th scope="col">Purchase price</th>{kind === 'sales' && <th scope="col">Sale price</th>}<th scope="col">Line total</th></tr></thead>
-              <tbody>{selected.items.map((item, index) => (
-                <tr key={`${item.sku}-${index}`}>
-                  <td>{item.productName}</td><td>{item.sku}</td><td>{item.quantity}</td>
-                  {kind === 'sales' && item.purchaseUnitPrice !== undefined
-                    ? <><td>{formatAmount(item.purchaseUnitPrice)}</td><td>{formatAmount(item.unitPrice)}</td></>
-                    : <td>{formatAmount(item.unitPrice)}</td>}
-                  <td>{formatAmount(item.lineTotal)}</td>
-                </tr>
-              ))}</tbody>
-            </table>
-          </div>
-          <p className="help-text">Subtotal: {formatAmount(selected.subtotal)} · Tax ({new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 4 }).format(Number(selected.taxRate))}): {formatAmount(selected.tax)} · Total: {formatAmount(selected.total)}</p>
-        </section>
-      )}
+      {selected && <TransactionDetail transaction={selected} kind={kind} />}
     </div>
   )
 }

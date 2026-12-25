@@ -1,3 +1,4 @@
-receiptNumber,sku,name,category,quantity,unitPrice
-RECEIPT-001,MUG-01,Ceramic Mug,Kitchen,5,12.50
-RECEIPT-001,PEN-06,Ballpoint Pen,Stationery,10,1.25
+company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax
+Example Supply,2026-12-25,RECEIPT-001,MUG-01,Ceramic Mug,Blue,4,12.50,50.00,6.50,56.50
+Example Supply,2026-12-25,RECEIPT-001,PEN-06,Ballpoint Pen,,8,1.25,10.00,1.30,11.30
+SUMMARY,,,,,,,,60.00,7.80,67.80

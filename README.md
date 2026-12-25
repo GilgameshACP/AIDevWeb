@@ -113,17 +113,25 @@ The interface currently displays monetary amounts in USD.
 
 ## Sales sheets
 
-Import a CSV with `orderNumber,sku,quantity,unitPrice` columns. Each row is a
-sale line, and rows with the same order number belong to the same sale.
+Import a CSV with
+`company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax`
+columns. Company identifies the customer; dates use `YYYY-MM-DD`. Specification
+and its column are optional. Rows with the same order ID form one sale and must
+have the same company and date. The three calculated amount cells may be blank;
+if supplied, they must match the calculated values. An optional final `SUMMARY`
+row totals all sales in the sheet.
 `unitPrice` is the pre-tax selling price, not the catalog purchasing price.
 The application calculates 13% tax on each order's subtotal, rounded to the
-nearest cent (half up), and saves the rate, total, product details, and the
+nearest cent (half up). Line tax uses cumulative rounding so it sums to the
+order's tax. It saves the company, sale date, product details, rate, totals, and
 purchase-price snapshot with the sale. A
 successful import deducts quantities from stock; a rejected sheet makes no
 changes. Order numbers are case-sensitive and must not have been recorded
 before. Each SKU may appear only once per order. Sale history is
 shared with all signed-in accounts, like the product catalog.
 
+The earlier `orderNumber,sku,quantity,unitPrice` format is still supported; its
+optional `totalPrice` must match quantity times unit price when supplied.
 Download the sample sales sheet from the workspace. Its SKU matches the sample
 product catalog. Do not reimport the sample product file afterwards unless you
 intend to reset those products' stock quantities.
@@ -134,23 +142,40 @@ and error responses.
 
 ## Purchase receipts
 
-Open **Manage purchase receipts** and import a CSV with
-`receiptNumber,sku,name,category,quantity,unitPrice` columns. Rows with the
-same receipt number form one receipt. Quantity is added to the existing stock;
-a new SKU is created with the supplied name and category. Name and category
-are required for new SKUs and do not overwrite existing catalog details. The
-first processed row for a new SKU must provide them; later rows can leave them
-blank. The latest processed pre-tax unit price becomes the catalog purchasing
-price.
+Open **Manage purchase receipts** to download and import a detailed CSV with
+`company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax`
+columns. Dates use `YYYY-MM-DD`; both the specification column and its values
+are optional. Quantity is added to stock and a new product is created if needed.
+Use consistent quantities because automatic unit conversion is not implemented.
+An optional `category` column sets the category of a new product;
+otherwise it is `Uncategorized`. The latest processed pre-tax unit price becomes
+the catalog purchasing price.
 
-The receipt saves its product and price snapshots, 13% tax rate, subtotal,
-rounded tax, and total for later review. Receipt numbers are case-sensitive
-and cannot be reused. Receipt history is shared by all signed-in accounts.
-Invalid sheets are rejected without changing stock.
-The existing product CSV import still **replaces** quantities; use purchase
-receipts for replenishment. Purchase and sales tax amounts are recorded but
-tax reporting and recoverability are not implemented.
+Rows sharing an order ID form one receipt and must have the same company and
+date. Order IDs are case-sensitive and cannot be reused. Calculated amount
+cells may be left blank; if supplied, they must match the server's calculation.
+An optional final `SUMMARY` row totals all receipts in the sheet. Tax is
+13% of each receipt subtotal rounded to cents; line tax is allocated using
+cumulative rounding so line amounts sum to that receipt tax.
+
+The receipt saves its company, purchase date, product details, quantity, prices,
+tax rate and totals for later review. Old receipt data and the earlier
+`receiptNumber,sku,name,category,quantity,unitPrice` CSV format remain supported;
+missing historical company and purchase date are shown as not recorded.
+Older sheets containing a `unit` column must have that column removed before import.
+Receipt history is shared by all signed-in accounts. Invalid sheets are
+rejected without changing stock. The separate product CSV import still
+**replaces** quantities; use purchase receipts for replenishment. Tax filing
+and recoverability are not implemented.
 See `backend\PURCHASES_API.md` for the purchase API and validation rules.
+
+## Date-range reports
+
+Open **View date-range report** and choose inclusive start and end dates.
+Sales and purchases are listed separately with before-tax, tax and after-tax
+totals, plus before- and after-tax averages per transaction rounded to cents.
+Sales and purchases use their sheet date, or the recorded UTC date for older
+transactions without a sheet date. Click a transaction reference to see its details.
 
 ## Frontend
 

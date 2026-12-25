@@ -1,0 +1,219 @@
+/** File summary: Shows sales and purchases for an inclusive date range with totals and averages. */
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { isRecord, readErrorMessage } from './apiErrors'
+import { formatAmount, isAmount, parseTransaction } from './transactionModels'
+import type { Amount, Transaction } from './transactionModels'
+import TransactionDetail from './TransactionDetail'
+
+type ReportRow = {
+  id: number
+  reference: string
+  date: string
+  subtotal: Amount
+  tax: Amount
+  total: Amount
+}
+type ReportGroup = {
+  count: number
+  subtotal: Amount
+  tax: Amount
+  total: Amount
+  averageSubtotal: Amount | null
+  averageTotal: Amount | null
+  transactions: ReportRow[]
+}
+type Report = { from: string; to: string; sales: ReportGroup; purchases: ReportGroup }
+type Selection = { kind: 'sales' | 'purchases'; id: number }
+type ReportProps = { onSessionExpired: () => void; revision: number }
+
+/** Checks a row returned for the requested date range. */
+function isReportRow(value: unknown): value is ReportRow {
+  return isRecord(value) && typeof value.id === 'number' && typeof value.reference === 'string' &&
+    typeof value.date === 'string' && isAmount(value.subtotal) && isAmount(value.tax) && isAmount(value.total)
+}
+
+/** Checks totals, averages, and transaction rows for one report section. */
+function isReportGroup(value: unknown): value is ReportGroup {
+  return isRecord(value) && typeof value.count === 'number' &&
+    isAmount(value.subtotal) && isAmount(value.tax) && isAmount(value.total) &&
+    (value.averageSubtotal === null || isAmount(value.averageSubtotal)) &&
+    (value.averageTotal === null || isAmount(value.averageTotal)) &&
+    Array.isArray(value.transactions) && value.transactions.every(isReportRow)
+}
+
+/** Checks a complete date-range report before rendering it. */
+function isReport(value: unknown): value is Report {
+  return isRecord(value) && typeof value.from === 'string' && typeof value.to === 'string' &&
+    isReportGroup(value.sales) && isReportGroup(value.purchases)
+}
+
+/** Renders one section of the report and links to transaction details. */
+function ReportSection({ title, kind, group, onSelect }: {
+  title: string
+  kind: Selection['kind']
+  group: ReportGroup
+  onSelect: (selection: Selection) => void
+}) {
+  return (
+    <section className="sales-history" aria-label={`${title} report`}>
+      <h2>{title}</h2>
+      <p className="help-text">{group.count} {kind === 'sales' ? 'sales' : 'receipts'}</p>
+      <div className="table-wrapper">
+        <table>
+          <thead><tr>
+            <th scope="col">Date</th><th scope="col">{kind === 'sales' ? 'Order' : 'Receipt'}</th>
+            <th scope="col">Before tax</th><th scope="col">Tax</th><th scope="col">After tax</th>
+          </tr></thead>
+          <tbody>
+            {group.transactions.length === 0 && (
+              <tr><td className="empty-state" colSpan={5}>No {kind} in this date range.</td></tr>
+            )}
+            {group.transactions.map((transaction) => (
+              <tr key={transaction.id}>
+                <td>{transaction.date}</td>
+                <td><button type="button" onClick={() => onSelect({ kind, id: transaction.id })}>{transaction.reference}</button></td>
+                <td>{formatAmount(transaction.subtotal)}</td><td>{formatAmount(transaction.tax)}</td>
+                <td>{formatAmount(transaction.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr><th scope="row" colSpan={2}>Total</th>
+              <td>{formatAmount(group.subtotal)}</td><td>{formatAmount(group.tax)}</td>
+              <td>{formatAmount(group.total)}</td>
+            </tr>
+            <tr><th scope="row" colSpan={2}>Average per transaction</th>
+              <td>{group.averageSubtotal === null ? '—' : formatAmount(group.averageSubtotal)}</td>
+              <td>—</td><td>{group.averageTotal === null ? '—' : formatAmount(group.averageTotal)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+/** Renders date selection, separate sales and purchase summaries, and transaction details. */
+function TransactionReport({ onSessionExpired, revision }: ReportProps) {
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [report, setReport] = useState<Report | null>(null)
+  const [loadedRevision, setLoadedRevision] = useState(revision)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [selection, setSelection] = useState<Selection | null>(null)
+  const [detail, setDetail] = useState<Transaction | null>(null)
+  const [detailError, setDetailError] = useState('')
+  const request = useRef<AbortController | null>(null)
+  const currentReport = loadedRevision === revision && report?.from === from && report.to === to ? report : null
+
+  // Cancels the report request when this panel closes.
+  useEffect(() => () => request.current?.abort(), [])
+
+  // Loads details for a selected transaction while the displayed report is current.
+  useEffect(() => {
+    if (!selection || !currentReport) return
+    const controller = new AbortController()
+    fetch(`/api/${selection.kind}/${selection.id}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.status === 401) {
+          onSessionExpired()
+          return
+        }
+        if (!response.ok) throw new Error(await readErrorMessage(response))
+        const payload: unknown = await response.json()
+        const transaction = parseTransaction(payload, selection.kind)
+        if (!controller.signal.aborted) setDetail(transaction)
+      })
+      .catch((failure: unknown) => {
+        if (!controller.signal.aborted) {
+          setDetailError(failure instanceof Error ? failure.message : 'Unable to load transaction details.')
+        }
+      })
+    return () => controller.abort()
+  }, [selection, currentReport, onSessionExpired])
+
+  /** Loads a report for the inclusive range selected by the user. */
+  async function handleSubmit(event: FormEvent<HTMLFormElement>): Promise<void> {
+    event.preventDefault()
+    if (!from || !to || from > to) {
+      setError('Choose a valid date range with the start on or before the end.')
+      return
+    }
+    request.current?.abort()
+    const controller = new AbortController()
+    request.current = controller
+    setBusy(true)
+    setError('')
+    setReport(null)
+    setSelection(null)
+    setDetail(null)
+    setDetailError('')
+    try {
+      const parameters = new URLSearchParams({ from, to })
+      const response = await fetch(`/api/reports/transactions?${parameters}`, { signal: controller.signal })
+      if (response.status === 401) {
+        onSessionExpired()
+        return
+      }
+      if (!response.ok) throw new Error(await readErrorMessage(response))
+      const payload: unknown = await response.json()
+      if (!isReport(payload) || payload.from !== from || payload.to !== to) {
+        throw new Error('The server returned an unexpected transaction report.')
+      }
+      if (!controller.signal.aborted) {
+        setReport(payload)
+        setLoadedRevision(revision)
+      }
+    } catch (failure: unknown) {
+      if (!controller.signal.aborted) {
+        setError(failure instanceof Error ? failure.message : 'Unable to load the transaction report.')
+      }
+    } finally {
+      if (!controller.signal.aborted) setBusy(false)
+    }
+  }
+
+  /** Selects a report row and clears stale details before reloading. */
+  function selectTransaction(value: Selection): void {
+    setDetail(null)
+    setDetailError('')
+    setSelection(value)
+  }
+
+  return (
+    <div className="import-panel">
+      <h2>Date-range report</h2>
+      <p className="help-text">
+        Dates are inclusive. Sales and purchases use their sheet date; older transactions without a
+        sheet date use their recorded UTC date. Averages are per transaction, not per item.
+      </p>
+      <form className="report-form" onSubmit={handleSubmit}>
+        <label>Start date <input type="date" value={from} onChange={(event) => setFrom(event.currentTarget.value)} required /></label>
+        <label>End date <input type="date" value={to} onChange={(event) => setTo(event.currentTarget.value)} required /></label>
+        <button className="primary-button" type="submit" disabled={busy}>{busy ? 'Loading…' : 'Show report'}</button>
+      </form>
+      {error && <p className="message error-message" role="alert">{error}</p>}
+      {report && !currentReport && (
+        <p className="message error-message" role="status">
+          {loadedRevision !== revision
+            ? 'Inventory changed. Run the report again to refresh it.'
+            : 'Dates changed. Run the report again to refresh it.'}
+        </p>
+      )}
+      {currentReport && (
+        <>
+          <p className="help-text">Results: {currentReport.from} through {currentReport.to}</p>
+          <ReportSection title="Sales" kind="sales" group={currentReport.sales} onSelect={selectTransaction} />
+          <ReportSection title="Purchases" kind="purchases" group={currentReport.purchases} onSelect={selectTransaction} />
+          {selection && !detail && !detailError && <p>Loading transaction details…</p>}
+          {detailError && <p className="message error-message" role="alert">{detailError}</p>}
+          {detail && selection && <TransactionDetail transaction={detail} kind={selection.kind} />}
+        </>
+      )}
+    </div>
+  )
+}
+
+export default TransactionReport

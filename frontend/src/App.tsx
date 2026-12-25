@@ -1,10 +1,11 @@
-/** File summary: Implements the inventory workspace and access to sales and purchases. */
+/** File summary: Implements inventory, transaction imports, and date-range reporting. */
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fetchCsrfToken } from './auth'
 import { isRecord, readErrorMessage } from './apiErrors'
 import Sales from './Sales'
 import Purchases from './Purchases'
+import TransactionReport from './TransactionReport'
 import './App.css'
 
 type AppProps = {
@@ -119,6 +120,7 @@ function App({ onSessionExpired }: AppProps) {
   const [importMessage, setImportMessage] = useState('')
   const [showSales, setShowSales] = useState(false)
   const [showPurchases, setShowPurchases] = useState(false)
+  const [showReport, setShowReport] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // Reloads the current page when search terms, pagination, or imports change.
@@ -304,6 +306,14 @@ function App({ onSessionExpired }: AppProps) {
             onImported={() => setRefreshKey((currentKey) => currentKey + 1)}
           />
         )}
+      </section>
+
+      <section className="sales-section" aria-label="Transaction reporting">
+        <button className="primary-button" type="button" onClick={() => setShowReport(!showReport)}
+          aria-expanded={showReport}>
+          {showReport ? 'Hide date-range report' : 'View date-range report'}
+        </button>
+        {showReport && <TransactionReport onSessionExpired={onSessionExpired} revision={refreshKey} />}
       </section>
 
       <section className="catalog-section" aria-labelledby="catalog-title">

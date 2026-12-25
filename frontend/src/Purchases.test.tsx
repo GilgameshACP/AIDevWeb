@@ -7,9 +7,11 @@ import Purchases from './Purchases'
 
 const receipt = {
   id: 2, receiptNumber: 'RECEIPT-1', createdAt: '2026-12-25T12:00:00Z',
+  company: 'Example Supply', purchaseDate: '2026-12-24',
   subtotal: 25, taxRate: 0.13, tax: 3.25, total: 28.25,
   items: [{ sku: 'MUG-01', productName: 'Mug', category: 'Kitchen',
-    quantity: 5, unitPrice: 5, lineTotal: 25 }],
+    specification: 'Blue', quantity: 5, unitPrice: 5, lineTotal: 25,
+    tax: 3.25, totalAfterTax: 28.25 }],
 }
 
 /** Returns a JSON response for a mocked request. */
@@ -51,6 +53,9 @@ describe('purchase receipts', () => {
     await user.click(await screen.findByRole('button', { name: 'RECEIPT-1' }))
     expect(await screen.findByRole('region', { name: 'Receipt RECEIPT-1 details' })).toBeTruthy()
     expect(screen.getByText('MUG-01')).toBeTruthy()
+    expect(screen.getByText('Blue')).toBeTruthy()
+    expect(screen.queryByRole('columnheader', { name: 'Unit' })).toBeNull()
+    expect(screen.getByText(/Company: Example Supply/)).toBeTruthy()
     expect(screen.getByText(/Tax \(13%\): \$3.25/)).toBeTruthy()
   })
 

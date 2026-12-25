@@ -16,6 +16,8 @@ class SaleItem {
 	String productName;
 	@Column(nullable = false, length = 100)
 	String category;
+	@Column(length = 500)
+	String specification;
 	@Column(nullable = false)
 	int quantity;
 	@Column(nullable = false, precision = 12, scale = 2)

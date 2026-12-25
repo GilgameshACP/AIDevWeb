@@ -118,3 +118,28 @@
 - Added purchase history and details to the workspace, reusing the sales-sheet interface and refreshing the catalog after imports.
 - Verification: backend and frontend tests, frontend build and lint passed. An isolated PostgreSQL and Nginx stack verified existing-data migration, purchases, concurrent receipts, rollback, and persistence across restarts.
 - Rebuilt the local Compose stack and applied the purchase migration to its existing database.
+
+## 2026-12-25 — Transaction reports and detailed purchase sheets
+
+- Added inclusive date-range reports with separate sales and purchase totals, per-transaction averages, and links to historical details.
+- Expanded purchase sheets with company, purchase date, optional specification, unit, line amounts, and an optional validated summary; existing receipts and import formats remain supported.
+- Preserved exact decimal amounts in report and detail displays while retaining existing numeric API fields.
+- Verification: backend tests and frontend tests, build, and lint passed. An isolated PostgreSQL and Nginx stack verified migration of existing records, detailed and sample imports, date boundaries, rollback, proxy access, and persistence across restarts.
+- Rebuilt the local Compose stack and applied the additive purchase migration to its existing database.
+
+## 2026-12-25 — Sample transaction sheets
+
+- Confirmed the purchase sample includes the detailed purchase columns and summary; added an optional, validated pre-tax line total to the sales sample.
+- Verification: sales controller tests, frontend tests, build, and lint passed; checked sample columns and amounts.
+
+## 2026-12-25 — Purchase quantities and fresh database
+
+- Removed the separate purchase unit-of-measure field while retaining quantity and unit price. Updated the sample, API, interface, and schema migration.
+- Verification: backend and frontend tests, frontend build and lint passed. An isolated PostgreSQL stack imported the updated sample successfully.
+- Reset the local PostgreSQL database at the user's request; accounts, inventory, and transaction history were removed.
+
+## 2026-12-25 — Detailed sales sheets
+
+- Added customer, sale date, product specification, line taxes, and a validated summary to sales-sheet imports and history; the previous sales format remains supported.
+- Updated date-range reports to use the sale date, with recorded UTC dates for older sales.
+- Verification: backend and frontend tests, frontend build and lint passed. An isolated PostgreSQL stack verified migration, sample import, reporting, rollback, and persistence across restarts.

@@ -95,7 +95,8 @@ class PurchaseConcurrencyTests {
 	/** Records one receipt with a new or existing product. */
 	private Object create(String number, String sku) {
 		return service.create(new PurchaseContracts.Request(number, List.of(
-				new PurchaseContracts.LineRequest(sku, "A", "C", BigDecimal.ONE, new BigDecimal("2")))));
+				new PurchaseContracts.LineRequest(sku, "A", "C", BigDecimal.ONE, new BigDecimal("2"), null)),
+				null, null));
 	}
 
 	/** Runs both operations with a common start signal. */

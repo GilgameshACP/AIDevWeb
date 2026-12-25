@@ -1,2 +1,3 @@
-orderNumber,sku,quantity,unitPrice
-ORDER-001,MUG-01,2,15.00
+company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax
+Example Customer,2026-12-25,ORDER-001,MUG-01,Ceramic Mug,Blue,2,15.00,30.00,3.90,33.90
+SUMMARY,,,,,,,,30.00,3.90,33.90

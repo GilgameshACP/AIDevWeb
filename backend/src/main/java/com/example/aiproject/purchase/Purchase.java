@@ -4,6 +4,7 @@ package com.example.aiproject.purchase;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -16,6 +17,9 @@ class Purchase {
 	String receiptNumber;
 	@Column(nullable = false)
 	Instant createdAt;
+	@Column(length = 200)
+	String company;
+	LocalDate purchaseDate;
 	@Column(nullable = false, precision = 28, scale = 2)
 	BigDecimal subtotal = BigDecimal.ZERO;
 	@Column(nullable = false, precision = 5, scale = 4)

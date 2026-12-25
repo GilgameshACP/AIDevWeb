@@ -59,6 +59,32 @@ class LegacySchemaMigrationTests {
 		}
 	}
 
+	/** Adds nullable sale metadata without altering existing sales or their line quantities. */
+	@Test
+	void upgradesExistingSalesToDetailedSheets() throws Exception {
+		String url = "jdbc:h2:mem:sale_sheet_upgrade";
+		try (Connection connection = DriverManager.getConnection(url, "sa", "");
+				Statement statement = connection.createStatement()) {
+			Flyway.configure().dataSource(url, "sa", "").target("7").load().migrate();
+			statement.execute("INSERT INTO sales (order_number,created_at,subtotal,tax_rate,tax,total)"
+					+ " VALUES ('OLD',CURRENT_TIMESTAMP,2.00,0.13,0.26,2.26)");
+			statement.execute("INSERT INTO sale_items (sale_id,item_position,sku,product_name,category,quantity,purchase_unit_price,unit_price,line_total)"
+					+ " SELECT id,0,'A','Alpha','C',2,0.50,1.00,2.00 FROM sales WHERE order_number='OLD'");
+			Flyway.configure().dataSource(url, "sa", "").load().migrate();
+			try (ResultSet result = statement.executeQuery("SELECT company,sale_date,total FROM sales WHERE order_number='OLD'")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getString("company")).isNull();
+				assertThat(result.getDate("sale_date")).isNull();
+				assertThat(result.getBigDecimal("total")).isEqualByComparingTo("2.26");
+			}
+			try (ResultSet result = statement.executeQuery("SELECT specification,quantity FROM sale_items")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getString("specification")).isNull();
+				assertThat(result.getInt("quantity")).isEqualTo(2);
+			}
+		}
+	}
+
 	/** Backfills the historical rate when upgrading an existing version 3 sale. */
 	@Test
 	void backfillsTaxRateForExistingSales() throws Exception {
@@ -106,6 +132,40 @@ class LegacySchemaMigrationTests {
 			try (ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM purchase_items")) {
 				assertThat(result.next()).isTrue();
 				assertThat(result.getInt(1)).isZero();
+			}
+		}
+	}
+
+			/** Migrates populated purchases, retaining totals while removing the obsolete unit column. */
+			@Test
+			void upgradesExistingPurchasesAndRemovesUnit() throws Exception {
+				String url = "jdbc:h2:mem:purchase_sheet_upgrade";
+				try (Connection connection = DriverManager.getConnection(url, "sa", "");
+						Statement statement = connection.createStatement()) {
+					Flyway.configure().dataSource(url, "sa", "").target("5").load().migrate();
+					statement.execute("INSERT INTO purchases (receipt_number, created_at, subtotal, tax_rate, tax, total)"
+							+ " VALUES ('OLD', CURRENT_TIMESTAMP, 0.10, 0.13, 0.01, 0.11)");
+					statement.execute("INSERT INTO purchase_items (purchase_id,item_position,sku,product_name,category,quantity,unit_price,line_total)"
+							+ " SELECT id,0,'A','Alpha','C',2,0.05,0.10 FROM purchases WHERE receipt_number='OLD'");
+					Flyway.configure().dataSource(url, "sa", "").target("6").load().migrate();
+					statement.execute("UPDATE purchase_items SET unit='box'");
+					Flyway.configure().dataSource(url, "sa", "").load().migrate();
+					try (ResultSet result = statement.executeQuery("SELECT company,purchase_date,subtotal,tax,total FROM purchases WHERE receipt_number='OLD'")) {
+						assertThat(result.next()).isTrue();
+						assertThat(result.getString("company")).isNull();
+						assertThat(result.getDate("purchase_date")).isNull();
+						assertThat(result.getBigDecimal("subtotal")).isEqualByComparingTo("0.10");
+						assertThat(result.getBigDecimal("tax")).isEqualByComparingTo("0.01");
+						assertThat(result.getBigDecimal("total")).isEqualByComparingTo("0.11");
+					}
+					try (ResultSet result = statement.executeQuery("SELECT specification,quantity,line_total FROM purchase_items")) {
+						assertThat(result.next()).isTrue();
+						assertThat(result.getString("specification")).isNull();
+						assertThat(result.getInt("quantity")).isEqualTo(2);
+						assertThat(result.getBigDecimal("line_total")).isEqualByComparingTo("0.10");
+			}
+			try (ResultSet columns = connection.getMetaData().getColumns(null, null, "PURCHASE_ITEMS", "UNIT")) {
+				assertThat(columns.next()).isFalse();
 			}
 		}
 	}

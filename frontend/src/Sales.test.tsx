@@ -7,9 +7,11 @@ import Sales from './Sales'
 
 const sale = {
   id: 1, orderNumber: 'ORDER-1', createdAt: '2026-12-25T12:00:00Z',
+  company: 'Example Customer', saleDate: '2026-12-24',
   subtotal: 30, taxRate: 0.13, tax: 3.9, total: 33.9,
   items: [{ sku: 'MUG-01', productName: 'Mug', category: 'Kitchen', quantity: 2,
-    purchaseUnitPrice: 8, unitPrice: 15, lineTotal: 30 }],
+    specification: 'Blue', purchaseUnitPrice: 8, unitPrice: 15, lineTotal: 30,
+    tax: 3.9, totalAfterTax: 33.9 }],
 }
 
 /** Returns a JSON response for a mocked request. */
@@ -52,6 +54,10 @@ describe('sales sheets', () => {
     await user.click(await screen.findByRole('button', { name: 'ORDER-1' }))
     expect(await screen.findByRole('region', { name: 'Order ORDER-1 details' })).toBeTruthy()
     expect(screen.getByText('MUG-01')).toBeTruthy()
+    expect(screen.getByText('Blue')).toBeTruthy()
+    expect(screen.getByText(/Company: Example Customer/)).toBeTruthy()
+    expect(screen.getByText(/Sale date: 2026-12-24/)).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'After tax' })).toBeTruthy()
     expect(screen.getByText(/Tax \(13%\): \$3.90/)).toBeTruthy()
   })
 

@@ -13,7 +13,9 @@ requests require a CSRF token. Product `unitPrice` remains the purchasing price;
 ```
 
 It returns HTTP 201 and a sale. `GET /api/sales/{id}` returns the same shape with HTTP 200;
-`GET /api/sales` returns an array of sales ordered by descending ID. Amounts are JSON numbers:
+`GET /api/sales` returns an array of sales ordered by descending ID. Existing amount fields
+remain JSON numbers; `exactAmounts` provides their exact decimal strings. Detailed sales
+also return the company, sale date, specification, and line tax and after-tax totals:
 
 ```json
 {
@@ -24,12 +26,21 @@ It returns HTTP 201 and a sale. `GET /api/sales/{id}` returns the same shape wit
   "taxRate": 0.13,
   "tax": 3.25,
   "total": 28.25,
+  "company": null,
+  "saleDate": null,
+  "exactAmounts": {"subtotal":"25.00","tax":"3.25","total":"28.25"},
   "items": [
     {"sku":"SKU-1","productName":"Name","category":"Category","quantity":2,
-     "purchaseUnitPrice":5.00,"unitPrice":12.50,"lineTotal":25.00}
+     "purchaseUnitPrice":5.00,"unitPrice":12.50,"lineTotal":25.00,"specification":null,
+     "tax":3.25,"totalAfterTax":28.25,
+     "exactAmounts":{"purchaseUnitPrice":"5.00","unitPrice":"12.50","lineTotal":"25.00","tax":"3.25","totalAfterTax":"28.25"}}
   ]
 }
 ```
+
+For financial calculations and display, clients should use the strings in `exactAmounts`
+to avoid loss of precision in JavaScript numbers. The same objects are included in create,
+detail, list, and CSV import responses. `taxRate` remains a numeric field.
 
 The order number is required, trimmed, case-sensitive, unique, and at most 100 characters.
 Each order requires at least one item. SKUs are trimmed and case-insensitive, up to 64
@@ -44,8 +55,27 @@ changes later.
 
 ## CSV import
 
-`POST /api/sales/import` accepts `multipart/form-data` with a `file` part. CSV headers are
-case-insensitive, may be reordered, and must include:
+`POST /api/sales/import` accepts `multipart/form-data` with a `file` part. The detailed
+headers below are case-insensitive and reorderable. The specification column and value are
+optional; the calculated amount cells may be blank or must match the server's calculation.
+The optional final summary totals all orders:
+
+```csv
+company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax
+Example Customer,2026-12-25,ORD-1,SKU-1,Product,Blue,2,12.50,25.00,3.25,28.25
+SUMMARY,,,,,,,,25.00,3.25,28.25
+```
+
+Company is the customer, date is a valid `YYYY-MM-DD` from 0001 through 9999, and product
+ID is an existing SKU. Product name and optional specification are saved as line snapshots
+without changing the catalog. Rows for one order must share company and date. A line's
+tax is allocated by cumulative rounding of the 13% order tax so line taxes add up exactly.
+The summary requires all three amounts and no other values except `SUMMARY` in the company
+column. A company named SUMMARY with a nonblank order ID remains a normal sale. A mismatch
+rejects the whole import. Old sales without a sheet date retain their recorded UTC date for
+date-range reporting. A `unit` column is not supported.
+
+The earlier format remains supported and must include:
 
 ```csv
 orderNumber,sku,quantity,unitPrice
@@ -55,10 +85,12 @@ ORD-2,SKU-1,1,13.00
 ```
 
 Rows with the same trimmed, case-sensitive order number form one order; duplicate SKUs
-within that order are rejected. The response is HTTP 200:
+within that order are rejected. An optional `totalPrice` column is the line's pre-tax
+quantity multiplied by unit price. It may be blank; a supplied amount must match the
+calculated value. The response is HTTP 200:
 
 ```json
-{"ordersCreated":2,"linesProcessed":3,"orders":[{"id":1,"orderNumber":"ORD-1","createdAt":"2026-12-25T16:00:00Z","subtotal":32.00,"taxRate":0.13,"tax":4.16,"total":36.16,"items":[{"sku":"SKU-1","productName":"Name","category":"Category","quantity":2,"purchaseUnitPrice":5.00,"unitPrice":12.50,"lineTotal":25.00},{"sku":"SKU-2","productName":"Other","category":"Category","quantity":1,"purchaseUnitPrice":3.00,"unitPrice":7.00,"lineTotal":7.00}]},{"id":2,"orderNumber":"ORD-2","createdAt":"2026-12-25T16:00:00Z","subtotal":13.00,"taxRate":0.13,"tax":1.69,"total":14.69,"items":[{"sku":"SKU-1","productName":"Name","category":"Category","quantity":1,"purchaseUnitPrice":5.00,"unitPrice":13.00,"lineTotal":13.00}]}]}
+{"ordersCreated":2,"linesProcessed":3,"orders":[{"id":1,"orderNumber":"ORD-1","createdAt":"2026-12-25T16:00:00Z","subtotal":32.00,"taxRate":0.13,"tax":4.16,"total":36.16,"exactAmounts":{"subtotal":"32.00","tax":"4.16","total":"36.16"},"items":[{"sku":"SKU-1","productName":"Name","category":"Category","quantity":2,"purchaseUnitPrice":5.00,"unitPrice":12.50,"lineTotal":25.00,"exactAmounts":{"purchaseUnitPrice":"5.00","unitPrice":"12.50","lineTotal":"25.00"}},{"sku":"SKU-2","productName":"Other","category":"Category","quantity":1,"purchaseUnitPrice":3.00,"unitPrice":7.00,"lineTotal":7.00,"exactAmounts":{"purchaseUnitPrice":"3.00","unitPrice":"7.00","lineTotal":"7.00"}}]},{"id":2,"orderNumber":"ORD-2","createdAt":"2026-12-25T16:00:00Z","subtotal":13.00,"taxRate":0.13,"tax":1.69,"total":14.69,"exactAmounts":{"subtotal":"13.00","tax":"1.69","total":"14.69"},"items":[{"sku":"SKU-1","productName":"Name","category":"Category","quantity":1,"purchaseUnitPrice":5.00,"unitPrice":13.00,"lineTotal":13.00,"exactAmounts":{"purchaseUnitPrice":"5.00","unitPrice":"13.00","lineTotal":"13.00"}}]}]}
 ```
 
 All orders and inventory changes in an upload commit together or roll back together.

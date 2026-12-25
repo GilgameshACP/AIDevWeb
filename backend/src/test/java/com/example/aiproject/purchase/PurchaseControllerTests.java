@@ -25,6 +25,7 @@ import org.springframework.test.util.JsonPathExpectationsHelper;
 @SpringBootTest
 @AutoConfigureMockMvc
 class PurchaseControllerTests {
+	private static final String DETAIL_HEADER = "company,date,orderId,productId,productName,specification,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax\n";
 	@Autowired MockMvc mvc;
 	@Autowired ProductRepository products;
 	@Autowired PurchaseRepository purchases;
@@ -121,6 +122,211 @@ class PurchaseControllerTests {
 		assertThat(purchases.count()).isZero();
 	}
 
+		/** Imports interleaved orders with cumulative rounding, optional amounts, and a checked summary. */
+		@Test
+		void importsDetailedSnapshotsAndSummary() throws Exception {
+			String csv = DETAIL_HEADER
+					+ "Acme,2026-12-25,R1,A,Alpha,Large,1,0.05,0.05,0.01,0.06\n"
+					+ "Other,2026-12-24,R2,C,Gamma,,1,0.10,,,\n"
+					+ "Acme,2026-12-25,R1,B,Beta,,1,0.05,0.05,0.00,0.05\n"
+					+ "SUMMARY,,,,,,,,0.20,0.02,0.22\n";
+			String body = mvc.perform(multipart("/api/purchases/import").file(csv(csv)).with(user("test")).with(csrf()))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.receiptsCreated").value(2))
+					.andExpect(jsonPath("$.linesProcessed").value(3))
+					.andExpect(jsonPath("$.receipts[0].company").value("Acme"))
+					.andExpect(jsonPath("$.receipts[0].purchaseDate").value("2026-12-25"))
+					.andExpect(jsonPath("$.receipts[0].items[0].specification").value("Large"))
+					.andExpect(jsonPath("$.receipts[0].items[0].unit").doesNotExist())
+					.andExpect(jsonPath("$.receipts[0].items[0].tax").value(0.01))
+					.andExpect(jsonPath("$.receipts[0].items[1].tax").value(0.00))
+					.andExpect(jsonPath("$.receipts[0].items[0].exactAmounts.tax").value("0.01"))
+					.andExpect(jsonPath("$.receipts[0].items[1].exactAmounts.tax").value("0.00"))
+					.andExpect(jsonPath("$.receipts[0].items[1].totalAfterTax").value(0.05))
+					.andReturn().getResponse().getContentAsString();
+			Number id = (Number) new JsonPathExpectationsHelper("$.receipts[0].id").evaluateJsonPath(body);
+			assertThat(products.findBySkuIgnoreCase("A").orElseThrow().getCategory()).isEqualTo("Uncategorized");
+			mvc.perform(get("/api/purchases/" + id).with(user("test")))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.items[0].specification").value("Large"))
+					.andExpect(jsonPath("$.items[1].tax").value(0.00));
+		}
+
+		/** Rejects invalid detailed rows and summaries without persisting products or receipts. */
+		@Test
+		void rejectsInvalidDetailedValuesAtomically() throws Exception {
+			String valid = "Acme,2026-12-25,R,A,Alpha,,1,0.05,0.05,0.01,0.06\n";
+			String[] invalid = {
+					"Acme,2026-02-30,R,A,Alpha,,1,0.05,,,\n",
+					"Acme,2026-12-25,R,A,Alpha,,,0.05,,,\n",
+					"Acme,2026-12-25,R,A,,,1,0.05,,,\n",
+					"Acme,2026-12-25,R,A,Alpha,,1,0.05,0.06,,\n",
+					"Acme,2026-12-25,R,A,Alpha,,1,0.05,,0.00,\n",
+					"Acme,2026-12-25,R,A,Alpha,,1,0.05,,,0.05\n",
+					valid + "Other,2026-12-25,R,B,Beta,,1,1,,,\n",
+					valid + "Acme,2026-12-24,R,B,Beta,,1,1,,,\n",
+					valid + "SUMMARY,,,,,,,,0.05,0.00,0.05\n",
+					valid + "SUMMARY,,,,,,,,0.05,,0.06\n",
+					valid + "SUMMARY,,,,,,,,0.05,0.01,0.06\n" + valid,
+					valid + "SUMMARY,,,X,,,,,0.05,0.01,0.06\n"
+			};
+			for (String rows : invalid) {
+				mvc.perform(multipart("/api/purchases/import").file(csv(DETAIL_HEADER + rows)).with(user("test")).with(csrf()))
+						.andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PURCHASE"))
+						.andExpect(jsonPath("$.row").isNumber());
+				assertThat(purchases.count()).isZero();
+				assertThat(products.count()).isZero();
+			}
+		}
+
+		/** Preserves absent legacy metadata and derives line taxes from the stored rate. */
+		@Test
+		void derivesLegacyLineTax() throws Exception {
+			String content = "receiptNumber,sku,name,category,quantity,unitPrice\nR,A,A,C,1,0.05\nR,B,B,C,1,0.05\n";
+			mvc.perform(multipart("/api/purchases/import").file(csv(content)).with(user("test")).with(csrf()))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.receipts[0].company").doesNotExist())
+					.andExpect(jsonPath("$.receipts[0].purchaseDate").doesNotExist())
+					.andExpect(jsonPath("$.receipts[0].items[0].tax").value(0.01))
+					.andExpect(jsonPath("$.receipts[0].items[1].tax").value(0.00))
+					.andExpect(jsonPath("$.receipts[0].tax").value(0.01));
+		}
+
+	/** Accepts optional JSON metadata while retaining the legacy catalog contract. */
+	@Test
+	void createsJsonWithOptionalSnapshots() throws Exception {
+		String json = "{\"receiptNumber\":\"J\",\"company\":\"Acme\",\"purchaseDate\":\"2026-12-25\","
+				+ "\"items\":[{\"sku\":\"X\",\"name\":\"X\",\"category\":\"C\",\"quantity\":2,"
+				+ "\"unitPrice\":1,\"specification\":\"Large\"}]}";
+		mvc.perform(post("/api/purchases").with(user("test")).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content(json))
+				.andExpect(status().isCreated()).andExpect(jsonPath("$.company").value("Acme"))
+				.andExpect(jsonPath("$.purchaseDate").value("2026-12-25"))
+				.andExpect(jsonPath("$.items[0].unit").doesNotExist())
+				.andExpect(jsonPath("$.items[0].specification").value("Large"))
+				.andExpect(jsonPath("$.items[0].tax").value(0.26));
+	}
+
+	/** Returns exact decimal strings even when receipt amounts exceed JavaScript's safe integer cents. */
+	@Test
+	void returnsExactAmountsOnCreateAndRetrieve() throws Exception {
+		String json = "{\"receiptNumber\":\"LARGE\",\"items\":[{\"sku\":\"X\",\"name\":\"X\","
+				+ "\"category\":\"C\",\"quantity\":1000000,\"unitPrice\":9999999999.99}]}";
+		String body = mvc.perform(post("/api/purchases").with(user("test")).with(csrf())
+				.contentType(MediaType.APPLICATION_JSON).content(json))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.subtotal").isNumber())
+				.andExpect(jsonPath("$.items[0].unitPrice").isNumber())
+				.andExpect(jsonPath("$.exactAmounts.subtotal").value("9999999999990000.00"))
+				.andExpect(jsonPath("$.exactAmounts.tax").value("1299999999998700.00"))
+				.andExpect(jsonPath("$.exactAmounts.total").value("11299999999988700.00"))
+				.andExpect(jsonPath("$.items[0].exactAmounts.unitPrice").value("9999999999.99"))
+				.andExpect(jsonPath("$.items[0].exactAmounts.lineTotal").value("9999999999990000.00"))
+				.andExpect(jsonPath("$.items[0].exactAmounts.tax").value("1299999999998700.00"))
+				.andExpect(jsonPath("$.items[0].exactAmounts.totalAfterTax").value("11299999999988700.00"))
+				.andReturn().getResponse().getContentAsString();
+		Number id = (Number) new JsonPathExpectationsHelper("$.id").evaluateJsonPath(body);
+		mvc.perform(get("/api/purchases/" + id).with(user("test")))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.exactAmounts.total").value("11299999999988700.00"))
+				.andExpect(jsonPath("$.items[0].exactAmounts.totalAfterTax").value("11299999999988700.00"));
+	}
+
+	/** Keeps accepting legacy files with unrelated extra columns. */
+	@Test
+	void acceptsLegacyCsvWithUnrelatedExtraColumn() throws Exception {
+		String csv = "receiptNumber,sku,name,category,quantity,unitPrice,note\nR,A,A,C,1,1,ignored\n";
+		mvc.perform(multipart("/api/purchases/import").file(csv(csv)).with(user("test")).with(csrf()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.receipts[0].receiptNumber").value("R"))
+				.andExpect(jsonPath("$.receipts[0].company").doesNotExist());
+	}
+
+	/** Rejects an obsolete unit column instead of silently discarding its values. */
+	@Test
+	void rejectsRemovedUnitColumn() throws Exception {
+		String csv = DETAIL_HEADER.trim() + ",unit\n"
+				+ "Acme,2026-01-01,R,A,Alpha,,2,1,2,0.26,2.26,box\n";
+		mvc.perform(multipart("/api/purchases/import").file(csv(csv)).with(user("test")).with(csrf()))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.row").value(1))
+				.andExpect(jsonPath("$.message").value("The unit column is no longer supported; remove it from the sheet."));
+		assertThat(purchases.count()).isZero();
+		assertThat(products.count()).isZero();
+	}
+
+	/** Allows a missing specification column and treats a named SUMMARY company as a purchase. */
+	@Test
+	void importsSummaryCompanyWithoutSpecificationColumn() throws Exception {
+		String header = "company,date,orderId,productId,productName,quantity,unitPrice,totalPriceBeforeTax,tax,totalPriceAfterTax\n";
+		String rows = "SUMMARY,0001-01-01,R,A,Alpha,1,1,1,0.13,1.13\n"
+				+ "Other,2026-01-01,R2,B,Beta,1,1,,,\n"
+				+ "SUMMARY,,,,,,,2,0.26,2.26\n";
+		String body = mvc.perform(multipart("/api/purchases/import").file(csv(header + rows)).with(user("test")).with(csrf()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.receiptsCreated").value(2))
+				.andExpect(jsonPath("$.linesProcessed").value(2))
+				.andExpect(jsonPath("$.receipts[0].company").value("SUMMARY"))
+				.andExpect(jsonPath("$.receipts[0].purchaseDate").value("0001-01-01"))
+				.andExpect(jsonPath("$.receipts[0].items[0].specification").doesNotExist())
+				.andReturn().getResponse().getContentAsString();
+		Number id = (Number) new JsonPathExpectationsHelper("$.receipts[0].id").evaluateJsonPath(body);
+		mvc.perform(get("/api/purchases/" + id).with(user("test")))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.company").value("SUMMARY"))
+				.andExpect(jsonPath("$.items[0].specification").doesNotExist());
+	}
+
+	/** Rejects each mixed-schema column at the header without dropping data or mutating stock. */
+	@Test
+	void rejectsMixedLegacyAndDetailedHeaders() throws Exception {
+		String legacyHeader = "receiptNumber,sku,name,category,quantity,unitPrice";
+		for (String extra : new String[] {"company", "date", "orderId", "productId", "productName",
+				"specification", "unit", "totalPriceBeforeTax", "tax", "totalPriceAfterTax"}) {
+			String csv = legacyHeader + "," + extra + "\nR,A,Alpha,C,1,1,value\n";
+			mvc.perform(multipart("/api/purchases/import").file(csv(csv)).with(user("test")).with(csrf()))
+					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.row").value(1))
+					.andExpect(jsonPath("$.code").value("INVALID_PURCHASE"));
+		}
+		mvc.perform(multipart("/api/purchases/import").file(csv(DETAIL_HEADER.trim() + ",sku\n"
+				+ "Acme,2026-01-01,R,A,Alpha,,1,1,,,,A\n")).with(user("test")).with(csrf()))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.row").value(1));
+		assertThat(purchases.count()).isZero();
+		assertThat(products.count()).isZero();
+	}
+
+	/** Rejects zero-year dates and malformed or misplaced blank-order summary footers atomically. */
+	@Test
+	void rejectsInvalidBusinessDatesAndSummaryFooters() throws Exception {
+		String valid = "Acme,2026-01-01,R,A,Alpha,,1,1,,,\n";
+		String[] invalid = {
+				valid + "Acme,0000-01-01,R2,B,Beta,,1,1,,,\n",
+				valid + "SUMMARY,,,,,,,,1,0.12,1.12\n",
+				valid + "SUMMARY,2026-01-01,,,,,,,1,0.13,1.13\n",
+				valid + "SUMMARY,,,,,,,,1,0.13,1.13\n" + valid
+		};
+		for (String rows : invalid) {
+			mvc.perform(multipart("/api/purchases/import").file(csv(DETAIL_HEADER + rows)).with(user("test")).with(csrf()))
+					.andExpect(status().isBadRequest()).andExpect(jsonPath("$.row").value(3))
+					.andExpect(jsonPath("$.code").value("INVALID_PURCHASE"));
+			assertThat(purchases.count()).isZero();
+			assertThat(products.count()).isZero();
+		}
+	}
+
+	/** Snapshots each supplier name without changing existing catalog metadata. */
+	@Test
+	void snapshotsDetailedSupplierNameForExistingSku() throws Exception {
+		products.saveAndFlush(new Product("A", "Catalog name", "Catalog category", 0, BigDecimal.ONE));
+		String csv = DETAIL_HEADER + "Acme,2026-12-25,R,A,Supplier name,Special,1,1,1,0.13,1.13\n";
+		String body = mvc.perform(multipart("/api/purchases/import").file(csv(csv)).with(user("test")).with(csrf()))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.receipts[0].items[0].productName").value("Supplier name"))
+				.andExpect(jsonPath("$.receipts[0].items[0].lineTotal").value(1))
+				.andExpect(jsonPath("$.receipts[0].items[0].tax").value(0.13))
+				.andExpect(jsonPath("$.receipts[0].items[0].totalAfterTax").value(1.13))
+				.andReturn().getResponse().getContentAsString();
+		Number id = (Number) new JsonPathExpectationsHelper("$.receipts[0].id").evaluateJsonPath(body);
+		assertThat(products.findBySkuIgnoreCase("A").orElseThrow().getName()).isEqualTo("Catalog name");
+		assertThat(products.findBySkuIgnoreCase("A").orElseThrow().getCategory()).isEqualTo("Catalog category");
+		mvc.perform(get("/api/purchases/" + id).with(user("test")))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.items[0].productName").value("Supplier name"));
+		mvc.perform(multipart("/api/purchases/import").file(csv(DETAIL_HEADER
+				+ "Acme,2026-12-25,R2,A,,,1,1,,,\n")).with(user("test")).with(csrf()))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.row").value(2));
+	}
 	/** Constructs an uploaded CSV. */
 	private MockMultipartFile csv(String content) {
 		return new MockMultipartFile("file", "purchases.csv", "text/csv", content.getBytes(StandardCharsets.UTF_8));
