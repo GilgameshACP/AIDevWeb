@@ -1,9 +1,10 @@
-/** File summary: Implements the inventory workspace and access to sales sheets. */
+/** File summary: Implements the inventory workspace and access to sales and purchases. */
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fetchCsrfToken } from './auth'
 import { isRecord, readErrorMessage } from './apiErrors'
 import Sales from './Sales'
+import Purchases from './Purchases'
 import './App.css'
 
 type AppProps = {
@@ -117,6 +118,7 @@ function App({ onSessionExpired }: AppProps) {
   const [importError, setImportError] = useState('')
   const [importMessage, setImportMessage] = useState('')
   const [showSales, setShowSales] = useState(false)
+  const [showPurchases, setShowPurchases] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // Reloads the current page when search terms, pagination, or imports change.
@@ -285,6 +287,19 @@ function App({ onSessionExpired }: AppProps) {
         </button>
         {showSales && (
           <Sales
+            onSessionExpired={onSessionExpired}
+            onImported={() => setRefreshKey((currentKey) => currentKey + 1)}
+          />
+        )}
+      </section>
+
+      <section className="sales-section" aria-label="Purchase management">
+        <button className="primary-button" type="button" onClick={() => setShowPurchases(!showPurchases)}
+          aria-expanded={showPurchases}>
+          {showPurchases ? 'Hide purchase receipts' : 'Manage purchase receipts'}
+        </button>
+        {showPurchases && (
+          <Purchases
             onSessionExpired={onSessionExpired}
             onImported={() => setRefreshKey((currentKey) => currentKey + 1)}
           />

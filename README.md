@@ -130,8 +130,27 @@ intend to reset those products' stock quantities.
 
 The authenticated sales API also supports recording an individual order and
 retrieving sales by ID. See `backend\SALES_API.md` for request formats, limits,
-and error responses. Tax is currently calculated on sales; this does not
-implement purchasing tax accounting or tax reporting.
+and error responses.
+
+## Purchase receipts
+
+Open **Manage purchase receipts** and import a CSV with
+`receiptNumber,sku,name,category,quantity,unitPrice` columns. Rows with the
+same receipt number form one receipt. Quantity is added to the existing stock;
+a new SKU is created with the supplied name and category. Name and category
+are required for new SKUs and do not overwrite existing catalog details. The
+first processed row for a new SKU must provide them; later rows can leave them
+blank. The latest processed pre-tax unit price becomes the catalog purchasing
+price.
+
+The receipt saves its product and price snapshots, 13% tax rate, subtotal,
+rounded tax, and total for later review. Receipt numbers are case-sensitive
+and cannot be reused. Receipt history is shared by all signed-in accounts.
+Invalid sheets are rejected without changing stock.
+The existing product CSV import still **replaces** quantities; use purchase
+receipts for replenishment. Purchase and sales tax amounts are recorded but
+tax reporting and recoverability are not implemented.
+See `backend\PURCHASES_API.md` for the purchase API and validation rules.
 
 ## Frontend
 

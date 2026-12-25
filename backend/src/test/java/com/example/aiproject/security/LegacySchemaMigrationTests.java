@@ -52,6 +52,10 @@ class LegacySchemaMigrationTests {
 				assertThat(items.next()).isTrue();
 				assertThat(items.getInt(1)).isZero();
 			}
+			try (ResultSet purchases = statement.executeQuery("SELECT COUNT(*) FROM purchases")) {
+				assertThat(purchases.next()).isTrue();
+				assertThat(purchases.getInt(1)).isZero();
+			}
 		}
 	}
 
@@ -72,6 +76,36 @@ class LegacySchemaMigrationTests {
 				assertThat(sale.getBigDecimal("subtotal")).isEqualByComparingTo("10.00");
 				assertThat(sale.getBigDecimal("tax")).isEqualByComparingTo("1.30");
 				assertThat(sale.getBigDecimal("total")).isEqualByComparingTo("11.30");
+			}
+		}
+	}
+
+	/** Adds purchase tables to version 4 without altering existing sales or inventory. */
+	@Test
+	void upgradesVersionFourToPurchases() throws Exception {
+		String url = "jdbc:h2:mem:purchase_upgrade";
+		try (Connection connection = DriverManager.getConnection(url, "sa", "");
+				Statement statement = connection.createStatement()) {
+			Flyway.configure().dataSource(url, "sa", "").target("4").load().migrate();
+			statement.execute("INSERT INTO products (sku, name, category, quantity, unit_price) VALUES ('A','A','C',5,1.00)");
+			statement.execute("INSERT INTO sales (order_number, created_at, subtotal, tax_rate, tax, total)"
+					+ " VALUES ('S', CURRENT_TIMESTAMP, 1.00, 0.13, 0.13, 1.13)");
+			Flyway.configure().dataSource(url, "sa", "").load().migrate();
+			try (ResultSet result = statement.executeQuery("SELECT quantity FROM products WHERE sku='A'")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getInt(1)).isEqualTo(5);
+			}
+			try (ResultSet result = statement.executeQuery("SELECT tax_rate FROM sales WHERE order_number='S'")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getBigDecimal(1)).isEqualByComparingTo("0.13");
+			}
+			try (ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM purchases")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getInt(1)).isZero();
+			}
+			try (ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM purchase_items")) {
+				assertThat(result.next()).isTrue();
+				assertThat(result.getInt(1)).isZero();
 			}
 		}
 	}

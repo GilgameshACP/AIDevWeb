@@ -224,4 +224,47 @@ describe('inventory interface', () => {
     await user.click(screen.getByRole('button', { name: 'Import sales sheet' }))
     expect(await screen.findByText('6')).toBeTruthy()
   })
+
+  it('refreshes replenished stock and new products after a purchase import', async () => {
+    let imported = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+      if (url === '/api/purchases/import') {
+        imported = true
+        return jsonResponse({ receiptsCreated: 1, linesProcessed: 2, receipts: [] })
+      }
+      if (url === '/api/purchases') return jsonResponse([])
+      return jsonResponse({
+        content: [
+          { sku: 'MUG-01', name: 'Mug', category: 'Kitchen',
+            quantity: imported ? 13 : 8, unitPrice: 12.5 },
+          ...(imported ? [{ sku: 'NEW-01', name: 'New Product', category: 'Office',
+            quantity: 3, unitPrice: 4 }] : []),
+        ],
+        totalElements: imported ? 2 : 1, totalPages: 1, number: 0,
+      })
+    }))
+    const user = userEvent.setup()
+    render(<App onSessionExpired={vi.fn()} />)
+    expect(await screen.findByText('8')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Manage purchase receipts' }))
+    await user.upload(screen.getByLabelText('Choose a purchase CSV file'),
+      new File(['purchases'], 'purchases.csv', { type: 'text/csv' }))
+    await user.click(screen.getByRole('button', { name: 'Import purchase sheet' }))
+    expect(await screen.findByText('13')).toBeTruthy()
+    expect(screen.getByText('New Product')).toBeTruthy()
+  })
+
+  it('can show sales and purchase history together', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) =>
+      jsonResponse(String(input).startsWith('/api/products?') ? emptyPage : [])))
+    const user = userEvent.setup()
+    render(<App onSessionExpired={vi.fn()} />)
+    await screen.findByText(/No products found/)
+    await user.click(screen.getByRole('button', { name: 'Manage sales sheets' }))
+    await user.click(screen.getByRole('button', { name: 'Manage purchase receipts' }))
+    expect(await screen.findByRole('region', { name: 'Sales history' })).toBeTruthy()
+    expect(await screen.findByRole('region', { name: 'Purchase history' })).toBeTruthy()
+  })
 })

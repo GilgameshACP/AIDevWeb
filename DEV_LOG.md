@@ -111,3 +111,10 @@
 
 - Rebuilt and started the local Compose stack; sales migrations applied to the existing database.
 - Verified sales import, 13% tax rounding, stock updates, order history, duplicate protection, and atomic rollback against an isolated PostgreSQL database. The order and stock persisted across container restarts.
+
+## 2026-12-25 — Purchase receipts and replenishment
+
+- Added atomic purchase-sheet imports that replenish existing SKUs, create new products, and retain receipt, price, and 13% tax snapshots.
+- Added purchase history and details to the workspace, reusing the sales-sheet interface and refreshing the catalog after imports.
+- Verification: backend and frontend tests, frontend build and lint passed. An isolated PostgreSQL and Nginx stack verified existing-data migration, purchases, concurrent receipts, rollback, and persistence across restarts.
+- Rebuilt the local Compose stack and applied the purchase migration to its existing database.

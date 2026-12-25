@@ -1,0 +1,3 @@
+receiptNumber,sku,name,category,quantity,unitPrice
+RECEIPT-001,MUG-01,Ceramic Mug,Kitchen,5,12.50
+RECEIPT-001,PEN-06,Ballpoint Pen,Stationery,10,1.25

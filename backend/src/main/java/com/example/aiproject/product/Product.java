@@ -78,6 +78,15 @@ public class Product {
 		quantity -= units;
 	}
 
+	/** Adds validated units and records their pre-tax cost on locked inventory. */
+	public void receiveStock(int units, BigDecimal price) {
+		if (units <= 0 || quantity > Integer.MAX_VALUE - units) {
+			throw new IllegalArgumentException("Invalid stock addition");
+		}
+		quantity += units;
+		unitPrice = price;
+	}
+
 	/** Returns the database identifier. */
 	public Long getId() {
 		return id;

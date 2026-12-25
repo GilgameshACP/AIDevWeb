@@ -2,7 +2,7 @@
 
 ## Objectives and scope
 
-Verify that catalog data and sales sheets can be imported, validated, stored,
+Verify that catalog data, sales sheets, and purchase receipts can be imported, validated, stored,
 retrieved, and displayed without partial updates from an invalid CSV. Cover the Spring Boot
 API and persistence, the React interaction flow, and the Docker integration
 between the UI, API, and PostgreSQL. Tests must use synthetic data only.
@@ -15,12 +15,14 @@ between the UI, API, and PostgreSQL. Tests must use synthetic data only.
 | Catalog integration | `backend/src/test/java/com/example/aiproject/product/ProductCatalogServiceTests.java` | JUnit, Spring Boot, H2, transaction rollback | Validate search, import rules, persistence, and invalid-file atomicity. |
 | HTTP integration | `backend/src/test/java/com/example/aiproject/product/ProductControllerTests.java` | Spring MockMvc, Spring Boot, H2, transaction rollback | Verify routing, status codes, JSON shape, and multipart uploads. |
 | Sales integration | `backend\src\test\java\com\example\aiproject\sales` | Spring MockMvc, Spring Boot, H2, concurrent transactions | Verify sales, tax, historical snapshots, rollback, access controls, and concurrent inventory changes. |
+| Purchase integration | `backend\src\test\java\com\example\aiproject\purchase` | Spring MockMvc, Spring Boot, H2, concurrent transactions | Verify replenishment, creation, historical snapshots, rollback, access controls, and concurrent inventory changes. |
 | Authentication integration | `backend/src/test/java/com/example/aiproject/security/AuthenticationTests.java` | Spring MockMvc, Spring Security, synthetic account | Verify session authentication, CSRF, session rotation, and logout. |
 | Account persistence | `backend/src/test/java/com/example/aiproject/security/DatabaseAccountTests.java` | Spring Boot, H2, transaction rollback | Verify password hashing, canonical lookup, and one-time bootstrap. |
 | Account signup | `backend/src/test/java/com/example/aiproject/security/AccountRegistrationTests.java` and `AccountRegistrationServiceTests.java` | Spring MockMvc, H2, Mockito | Verify registration, validation, password hashing, CSRF, and uniqueness conflicts. |
 | Schema migration | `backend/src/test/java/com/example/aiproject/security/LegacySchemaMigrationTests.java` | Flyway, isolated H2 database | Verify a pre-existing catalog survives account migrations. |
 | React behavior | `frontend/src/App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify user interactions and presentation of API outcomes. |
 | Sales interface | `frontend/src/Sales.test.tsx` and `App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify import, error feedback, saved details, session expiry, and stock refresh. |
+| Purchase interface | `frontend\src\Purchases.test.tsx` and `App.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify receipt import, saved details, rejection, and refreshed stock and products. |
 | React authentication | `frontend/src/AuthApp.test.tsx` | Vitest, jsdom, React Testing Library, mocked `fetch` | Verify sign-in, session expiration, sign-out, and token usage. |
 | System smoke | Manual procedure below | Docker Compose, Nginx, PostgreSQL, browser | Check the actual containers and proxy together. Not currently automated. |
 
@@ -55,6 +57,7 @@ browser rendering.
 | F05 | Sign-in, sign-out, bad credentials, expired session | The interface reflects session state and sends CSRF tokens with state-changing requests. | Automated |
 | F06 | Successful signup, duplicate name, mismatched passwords | Signup returns to sign-in; errors appear and mismatched passwords are not submitted. | Automated |
 | F07 | Sales import, rejection, uncertain network outcome, session expiry, history and details | Results and errors appear; stock refreshes after success or an uncertain outcome, and order snapshots are shown. | Automated |
+| F08 | Purchase import, rejection, history and details | Receipt snapshots and errors appear; stock and newly created products refresh after import. | Automated |
 | S01 | Real browser, Compose proxy, PostgreSQL persistence | UI, upload, search, validation feedback, and restart persistence work together. | Manual; procedure below |
 
 Sales regression checks cover multi-line orders, cent rounding at 13%,
@@ -63,6 +66,12 @@ duplicate order numbers, invalid rows, atomic rollback, and concurrent stock
 updates. The sales UI tests exercise upload, history and detail views, import
 errors, session expiration, and catalog refresh after a successful or
 uncertain import.
+
+Purchase checks cover existing and new SKUs in the same receipt, accumulated
+stock and current purchase price, saved line and tax-rate snapshots, duplicate
+receipts, invalid files, overflow, transaction rollback, and concurrent
+inventory mutations. The UI tests cover receipt import, history, rejection,
+and refreshing the inventory.
 
 ## Running automated checks
 
@@ -119,6 +128,10 @@ if requests fail.
    order details, 13% tax, and stock decrease. Restart the stack and verify
    the order and stock still appear. Reimport the same sheet and verify that
    it is rejected and stock does not change.
+8. Open purchase management and import a receipt containing an existing SKU
+   and a new SKU. Verify that stock increases, the new product appears, and
+   receipt history shows the saved purchase prices and 13% tax. Reimport the
+   receipt and verify it is rejected without changing inventory.
 
 `docker compose down` stops and removes the containers but preserves the
 database volume. Do not remove a volume unless its data is known to be
