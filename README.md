@@ -104,9 +104,34 @@ CSV imports require `sku,name,category,quantity,unitPrice` columns. SKUs are
 trimmed and normalized to uppercase; duplicate SKUs within a file and invalid
 values are rejected. Imports are atomic: if any row is invalid, no products
 from that file are changed. Valid imports create unknown SKUs and update
-existing products.
+existing products, replacing their current stock quantities. `unitPrice` is
+the product's pre-tax purchasing price; existing catalog prices are interpreted
+as purchase prices after this change.
+The interface currently displays monetary amounts in USD.
 
 `frontend/public/sample-products.csv` contains a small example upload.
+
+## Sales sheets
+
+Import a CSV with `orderNumber,sku,quantity,unitPrice` columns. Each row is a
+sale line, and rows with the same order number belong to the same sale.
+`unitPrice` is the pre-tax selling price, not the catalog purchasing price.
+The application calculates 13% tax on each order's subtotal, rounded to the
+nearest cent (half up), and saves the rate, total, product details, and the
+purchase-price snapshot with the sale. A
+successful import deducts quantities from stock; a rejected sheet makes no
+changes. Order numbers are case-sensitive and must not have been recorded
+before. Each SKU may appear only once per order. Sale history is
+shared with all signed-in accounts, like the product catalog.
+
+Download the sample sales sheet from the workspace. Its SKU matches the sample
+product catalog. Do not reimport the sample product file afterwards unless you
+intend to reset those products' stock quantities.
+
+The authenticated sales API also supports recording an individual order and
+retrieving sales by ID. See `backend\SALES_API.md` for request formats, limits,
+and error responses. Tax is currently calculated on sales; this does not
+implement purchasing tax accounting or tax reporting.
 
 ## Frontend
 

@@ -70,6 +70,14 @@ public class Product {
 		this.unitPrice = unitPrice;
 	}
 
+	/** Deducts already-validated units from locked inventory. */
+	public void deductStock(int units) {
+		if (units <= 0 || units > quantity) {
+			throw new IllegalArgumentException("Invalid stock deduction");
+		}
+		quantity -= units;
+	}
+
 	/** Returns the database identifier. */
 	public Long getId() {
 		return id;

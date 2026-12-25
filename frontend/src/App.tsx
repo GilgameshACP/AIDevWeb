@@ -1,7 +1,9 @@
-/** File summary: Implements the product inventory search and CSV import screen. */
+/** File summary: Implements the inventory workspace and access to sales sheets. */
 import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fetchCsrfToken } from './auth'
+import { isRecord, readErrorMessage } from './apiErrors'
+import Sales from './Sales'
 import './App.css'
 
 type AppProps = {
@@ -29,17 +31,6 @@ type ImportResult = {
   processed: number
   created: number
   updated: number
-}
-
-type ImportError = {
-  row: number
-  sku: string
-  message: string
-}
-
-/** Checks that an unknown JSON value is an object with string-keyed fields. */
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Validates a product returned by the backend before rendering it. */
@@ -74,46 +65,6 @@ function isImportResult(value: unknown): value is ImportResult {
     typeof value.created === 'number' &&
     typeof value.updated === 'number'
   )
-}
-
-/** Validates a row-level import error returned by the backend. */
-function isImportError(value: unknown): value is ImportError {
-  return (
-    isRecord(value) &&
-    typeof value.row === 'number' &&
-    typeof value.sku === 'string' &&
-    typeof value.message === 'string'
-  )
-}
-
-/** Converts an HTTP error body into a readable message for the user. */
-async function readErrorMessage(response: Response): Promise<string> {
-  const text = await response.text()
-  if (!text) {
-    return `Request failed with status ${response.status}.`
-  }
-
-  try {
-    const payload: unknown = JSON.parse(text)
-    if (isRecord(payload) && Array.isArray(payload.errors)) {
-      const errors = payload.errors.filter(isImportError)
-      if (errors.length > 0) {
-        return errors
-          .map((error) => `Row ${error.row}${error.sku ? ` (${error.sku})` : ''}: ${error.message}`)
-          .join('\n')
-      }
-    }
-    if (isRecord(payload) && typeof payload.detail === 'string') {
-      return payload.detail
-    }
-    if (isRecord(payload) && typeof payload.message === 'string') {
-      return payload.message
-    }
-  } catch {
-    return text
-  }
-
-  return text
 }
 
 /** Loads a page of products using the catalog API. */
@@ -165,6 +116,7 @@ function App({ onSessionExpired }: AppProps) {
   const [loadError, setLoadError] = useState('')
   const [importError, setImportError] = useState('')
   const [importMessage, setImportMessage] = useState('')
+  const [showSales, setShowSales] = useState(false)
   const fileInput = useRef<HTMLInputElement>(null)
 
   // Reloads the current page when search terms, pagination, or imports change.
@@ -319,11 +271,24 @@ function App({ onSessionExpired }: AppProps) {
           </button>
         </form>
         <p className="help-text">
-          Required columns: SKU, name, category, quantity, and unit price. Invalid files are not
-          applied.
+          Required columns: SKU, name, category, quantity, and unitPrice (purchase price before
+          tax). Invalid files are not applied. Importing an existing SKU replaces its stock quantity.
         </p>
         {importMessage && <p className="message success-message" role="status">{importMessage}</p>}
         {importError && <p className="message error-message" role="alert">{importError}</p>}
+      </section>
+
+      <section className="sales-section" aria-label="Sales management">
+        <button className="primary-button" type="button" onClick={() => setShowSales(!showSales)}
+          aria-expanded={showSales}>
+          {showSales ? 'Hide sales sheets' : 'Manage sales sheets'}
+        </button>
+        {showSales && (
+          <Sales
+            onSessionExpired={onSessionExpired}
+            onImported={() => setRefreshKey((currentKey) => currentKey + 1)}
+          />
+        )}
       </section>
 
       <section className="catalog-section" aria-labelledby="catalog-title">
@@ -355,7 +320,7 @@ function App({ onSessionExpired }: AppProps) {
                 <th scope="col">SKU</th>
                 <th scope="col">Category</th>
                 <th scope="col">In stock</th>
-                <th scope="col" className="price-column">Unit price</th>
+                <th scope="col" className="price-column">Purchase price</th>
               </tr>
             </thead>
             <tbody>

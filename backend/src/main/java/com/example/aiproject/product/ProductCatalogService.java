@@ -88,8 +88,8 @@ public class ProductCatalogService {
 		}
 
 		Map<String, Product> existingProducts = new HashMap<>();
-		for (Product product : productRepository.findAllBySkuIn(skus)) {
-			existingProducts.put(product.getSku(), product);
+		for (String sku : skus.stream().sorted().toList()) {
+			productRepository.lockBySku(sku).ifPresent(product -> existingProducts.put(sku, product));
 		}
 
 		List<Product> productsToSave = new ArrayList<>();

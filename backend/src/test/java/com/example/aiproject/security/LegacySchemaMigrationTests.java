@@ -1,4 +1,4 @@
-/** File summary: Verifies Flyway preserves a pre-existing catalog while adding account storage. */
+/** File summary: Verifies Flyway preserves a pre-existing catalog while adding accounts and sales. */
 package com.example.aiproject.security;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -43,6 +43,35 @@ class LegacySchemaMigrationTests {
 			try (ResultSet accounts = statement.executeQuery("SELECT COUNT(*) FROM user_accounts")) {
 				assertThat(accounts.next()).isTrue();
 				assertThat(accounts.getInt(1)).isZero();
+			}
+			try (ResultSet sales = statement.executeQuery("SELECT COUNT(*) FROM sales")) {
+				assertThat(sales.next()).isTrue();
+				assertThat(sales.getInt(1)).isZero();
+			}
+			try (ResultSet items = statement.executeQuery("SELECT COUNT(*) FROM sale_items")) {
+				assertThat(items.next()).isTrue();
+				assertThat(items.getInt(1)).isZero();
+			}
+		}
+	}
+
+	/** Backfills the historical rate when upgrading an existing version 3 sale. */
+	@Test
+	void backfillsTaxRateForExistingSales() throws Exception {
+		String url = "jdbc:h2:mem:legacy_sales";
+		try (Connection connection = DriverManager.getConnection(url, "sa", "");
+				Statement statement = connection.createStatement()) {
+			Flyway.configure().dataSource(url, "sa", "").target("3").load().migrate();
+			statement.execute("INSERT INTO sales (order_number, created_at, subtotal, tax, total)"
+					+ " VALUES ('OLD-1', CURRENT_TIMESTAMP, 10.00, 1.30, 11.30)");
+			Flyway.configure().dataSource(url, "sa", "").load().migrate();
+			try (ResultSet sale = statement.executeQuery(
+					"SELECT tax_rate, subtotal, tax, total FROM sales WHERE order_number = 'OLD-1'")) {
+				assertThat(sale.next()).isTrue();
+				assertThat(sale.getBigDecimal("tax_rate")).isEqualByComparingTo("0.13");
+				assertThat(sale.getBigDecimal("subtotal")).isEqualByComparingTo("10.00");
+				assertThat(sale.getBigDecimal("tax")).isEqualByComparingTo("1.30");
+				assertThat(sale.getBigDecimal("total")).isEqualByComparingTo("11.30");
 			}
 		}
 	}

@@ -1,4 +1,4 @@
-/* File summary: Styles the inventory workspace, import form, catalog table, and responsive layout. */
+/* File summary: Styles the inventory and sales workspace, tables, and responsive layout. */
 .app-shell {
   width: min(1120px, calc(100% - 48px));
   margin: 0 auto;
@@ -214,6 +214,31 @@ h2 {
 
 .catalog-section {
   margin-top: 34px;
+}
+
+.sales-section {
+  margin-top: 24px;
+}
+
+.sales-section .import-panel {
+  margin-top: 14px;
+}
+
+.sales-history {
+  margin-top: 24px;
+}
+
+.sales-history button {
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+  font: inherit;
+  text-decoration: underline;
+}
+
+.sales-detail {
+  margin-top: 18px;
 }
 
 .catalog-heading {

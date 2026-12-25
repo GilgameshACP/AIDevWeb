@@ -99,3 +99,15 @@
 - Added independent backend, frontend, and container-build checks for `master` pushes and pull requests.
 - Pinned Actions to commit SHAs and verified the project checks and image builds locally.
 - No deployment or production credentials are configured.
+
+## 2026-12-25 — Sales sheets and purchasing prices
+
+- Reinterpreted catalog unit prices as pre-tax purchasing prices and retained the existing CSV/API field.
+- Added atomic sales-sheet imports, stock deductions, order history and historical product, price, and tax-rate snapshots. Sales tax is fixed at 13% per order.
+- Added authenticated sales APIs, a sales workspace, a schema migration, and regression coverage for validation, rollback, concurrency, and the interface.
+- Verification: backend tests and frontend tests, build, and lint passed. PostgreSQL/Compose smoke testing was not run because Docker's engine was unavailable.
+
+## 2026-12-25 — Sales PostgreSQL smoke check
+
+- Rebuilt and started the local Compose stack; sales migrations applied to the existing database.
+- Verified sales import, 13% tax rounding, stock updates, order history, duplicate protection, and atomic rollback against an isolated PostgreSQL database. The order and stock persisted across container restarts.

@@ -53,6 +53,7 @@ describe('inventory interface', () => {
     expect(await screen.findByText('Ceramic Mug')).toBeTruthy()
     expect(screen.getByText('MUG-01')).toBeTruthy()
     expect(screen.getByText('$12.50')).toBeTruthy()
+    expect(screen.getByRole('columnheader', { name: 'Purchase price' })).toBeTruthy()
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes('q=mug'))).toBe(true)
   })
 
@@ -196,5 +197,31 @@ describe('inventory interface', () => {
       'textContent',
       'The server returned an unexpected product list.',
     )
+  })
+
+  it('refreshes displayed stock after importing a sales sheet', async () => {
+    let imported = false
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url === '/api/auth/csrf') return jsonResponse({ headerName: 'X-CSRF-TOKEN', token: 'test-token' })
+      if (url === '/api/sales/import') {
+        imported = true
+        return jsonResponse({ ordersCreated: 1, linesProcessed: 1, orders: [] })
+      }
+      if (url === '/api/sales') return jsonResponse([])
+      return jsonResponse({
+        content: [{ sku: 'MUG-01', name: 'Mug', category: 'Kitchen',
+          quantity: imported ? 6 : 8, unitPrice: 12.5 }],
+        totalElements: 1, totalPages: 1, number: 0,
+      })
+    }))
+    const user = userEvent.setup()
+    render(<App onSessionExpired={vi.fn()} />)
+    expect(await screen.findByText('8')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Manage sales sheets' }))
+    await user.upload(screen.getByLabelText('Choose a sales CSV file'),
+      new File(['sales'], 'sales.csv', { type: 'text/csv' }))
+    await user.click(screen.getByRole('button', { name: 'Import sales sheet' }))
+    expect(await screen.findByText('6')).toBeTruthy()
   })
 })
