@@ -61,7 +61,7 @@ browser rendering.
 | F07 | Sales import, rejection, uncertain network outcome, session expiry, history and details | Results and errors appear; stock refreshes after success or an uncertain outcome, and order snapshots are shown. | Automated |
 | F08 | Purchase import, rejection, history and details | Receipt snapshots and errors appear; stock and newly created products refresh after import. | Automated |
 | B17 | Detailed purchase sheets, optional specification, totals and summary footer | Metadata is saved, supplied amounts are validated, and rejected sheets leave stock unchanged. | Automated |
-| B18 | Transaction reports across date boundaries, legacy receipts, empty and large totals | Inclusive dates, UTC fallback, per-transaction averages and exact decimal strings are returned. | Automated |
+| B18 | Transaction reports across date boundaries, legacy receipts, empty and large totals | Inclusive dates, UTC fallback, per-item average price lists, and exact decimal strings are returned. | Automated |
 | B19 | Detailed sales sheets with customer, date, optional specification and summary | Snapshots, line taxes, stock deductions and dated reports are correct; invalid sheets roll back. | Automated |
 | F09 | Report range, details, stale data, and large monetary values | Separate sales and purchase summaries and exact amounts appear; stale results are hidden. | Automated |
 | S01 | Real browser, Compose proxy, PostgreSQL persistence | UI, upload, search, validation feedback, and restart persistence work together. | Manual; procedure below |
@@ -143,7 +143,7 @@ if requests fail.
    Alter a supplied total in a fresh order and confirm the sheet is rejected
    without changing stock.
 10. Open the date-range report and select a range containing those
-    transactions. Confirm the separate totals, per-transaction averages and
+    transactions. Confirm the separate totals, per-item average price lists and
     detail links. Include a legacy purchase without a purchase date and check
     that its recorded UTC date is used.
 

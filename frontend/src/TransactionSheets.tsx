@@ -218,11 +218,15 @@ function TransactionSheets({ kind, onSessionExpired, onImported }: TransactionSh
         {transactions.length > 0 && (
           <div className="table-wrapper">
             <table>
-              <thead><tr><th scope="col">{config.referenceLabel}</th><th scope="col">Recorded</th><th scope="col" className="price-column">Total</th></tr></thead>
+              <thead><tr>
+                <th scope="col">{config.referenceLabel}</th><th scope="col">Company</th>
+                <th scope="col">Recorded</th><th scope="col" className="price-column">Total</th>
+              </tr></thead>
               <tbody>
                 {transactions.map((transaction) => (
                   <tr key={transaction.id}>
                     <td><button type="button" onClick={() => selectTransaction(transaction.id)}>{transaction.reference}</button></td>
+                    <td>{transaction.company ?? 'Not recorded'}</td>
                     <td>{new Date(transaction.createdAt).toLocaleString()}</td>
                     <td className="price-column">{formatAmount(transaction.total)}</td>
                   </tr>

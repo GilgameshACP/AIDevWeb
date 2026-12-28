@@ -50,6 +50,8 @@ describe('purchase receipts', () => {
     await user.click(screen.getByRole('button', { name: 'Import purchase sheet' }))
     expect(await screen.findByText('1 receipts recorded, 1 lines processed.')).toBeTruthy()
     expect(onImported).toHaveBeenCalledOnce()
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toBeTruthy()
+    expect(screen.getByText('Example Supply')).toBeTruthy()
     await user.click(await screen.findByRole('button', { name: 'RECEIPT-1' }))
     expect(await screen.findByRole('region', { name: 'Receipt RECEIPT-1 details' })).toBeTruthy()
     expect(screen.getByText('MUG-01')).toBeTruthy()

@@ -173,7 +173,9 @@ See `backend\PURCHASES_API.md` for the purchase API and validation rules.
 
 Open **View date-range report** and choose inclusive start and end dates.
 Sales and purchases are listed separately with before-tax, tax and after-tax
-totals, plus before- and after-tax averages per transaction rounded to cents.
+totals, plus a full item list with quantity-weighted pre-tax average unit prices,
+rounded half-up to cents. Items are grouped by case-insensitive SKU and use the
+most recently recorded line's product name. Sheet lists also show the company.
 Sales and purchases use their sheet date, or the recorded UTC date for older
 transactions without a sheet date. Click a transaction reference to see its details.
 

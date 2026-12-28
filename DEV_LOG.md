@@ -143,3 +143,9 @@
 - Added customer, sale date, product specification, line taxes, and a validated summary to sales-sheet imports and history; the previous sales format remains supported.
 - Updated date-range reports to use the sale date, with recorded UTC dates for older sales.
 - Verification: backend and frontend tests, frontend build and lint passed. An isolated PostgreSQL stack verified migration, sample import, reporting, rollback, and persistence across restarts.
+
+## 2026-12-28 — Item-average reports and sheet companies
+
+- Replaced per-transaction averages in the report UI with quantity-weighted average unit prices for each SKU in the selected range; the original API fields remain available.
+- Added company to sales and purchase sheet history rows in the UI.
+- Verification: full backend and frontend tests, frontend build and lint passed.

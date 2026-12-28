@@ -10,18 +10,24 @@ type ReportRow = {
   id: number
   reference: string
   date: string
+  company: string | null
   subtotal: Amount
   tax: Amount
   total: Amount
+}
+type ItemAverage = {
+  sku: string
+  productName: string
+  quantity: number
+  averageUnitPrice: Amount
 }
 type ReportGroup = {
   count: number
   subtotal: Amount
   tax: Amount
   total: Amount
-  averageSubtotal: Amount | null
-  averageTotal: Amount | null
   transactions: ReportRow[]
+  itemAverages: ItemAverage[]
 }
 type Report = { from: string; to: string; sales: ReportGroup; purchases: ReportGroup }
 type Selection = { kind: 'sales' | 'purchases'; id: number }
@@ -30,16 +36,19 @@ type ReportProps = { onSessionExpired: () => void; revision: number }
 /** Checks a row returned for the requested date range. */
 function isReportRow(value: unknown): value is ReportRow {
   return isRecord(value) && typeof value.id === 'number' && typeof value.reference === 'string' &&
-    typeof value.date === 'string' && isAmount(value.subtotal) && isAmount(value.tax) && isAmount(value.total)
+    typeof value.date === 'string' && (value.company === null || typeof value.company === 'string') &&
+    isAmount(value.subtotal) && isAmount(value.tax) && isAmount(value.total)
 }
 
 /** Checks totals, averages, and transaction rows for one report section. */
 function isReportGroup(value: unknown): value is ReportGroup {
   return isRecord(value) && typeof value.count === 'number' &&
     isAmount(value.subtotal) && isAmount(value.tax) && isAmount(value.total) &&
-    (value.averageSubtotal === null || isAmount(value.averageSubtotal)) &&
-    (value.averageTotal === null || isAmount(value.averageTotal)) &&
-    Array.isArray(value.transactions) && value.transactions.every(isReportRow)
+    Array.isArray(value.transactions) && value.transactions.every(isReportRow) &&
+    Array.isArray(value.itemAverages) && value.itemAverages.every((item) => (
+      isRecord(item) && typeof item.sku === 'string' && typeof item.productName === 'string' &&
+      typeof item.quantity === 'number' && isAmount(item.averageUnitPrice)
+    ))
 }
 
 /** Checks a complete date-range report before rendering it. */
@@ -62,32 +71,49 @@ function ReportSection({ title, kind, group, onSelect }: {
       <div className="table-wrapper">
         <table>
           <thead><tr>
-            <th scope="col">Date</th><th scope="col">{kind === 'sales' ? 'Order' : 'Receipt'}</th>
+            <th scope="col">Date</th><th scope="col">{kind === 'sales' ? 'Order' : 'Receipt'}</th><th scope="col">Company</th>
             <th scope="col">Before tax</th><th scope="col">Tax</th><th scope="col">After tax</th>
           </tr></thead>
           <tbody>
             {group.transactions.length === 0 && (
-              <tr><td className="empty-state" colSpan={5}>No {kind} in this date range.</td></tr>
+              <tr><td className="empty-state" colSpan={6}>No {kind} in this date range.</td></tr>
             )}
             {group.transactions.map((transaction) => (
               <tr key={transaction.id}>
                 <td>{transaction.date}</td>
                 <td><button type="button" onClick={() => onSelect({ kind, id: transaction.id })}>{transaction.reference}</button></td>
+                <td>{transaction.company ?? 'Not recorded'}</td>
                 <td>{formatAmount(transaction.subtotal)}</td><td>{formatAmount(transaction.tax)}</td>
                 <td>{formatAmount(transaction.total)}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
-            <tr><th scope="row" colSpan={2}>Total</th>
+            <tr><th scope="row" colSpan={3}>Total</th>
               <td>{formatAmount(group.subtotal)}</td><td>{formatAmount(group.tax)}</td>
               <td>{formatAmount(group.total)}</td>
             </tr>
-            <tr><th scope="row" colSpan={2}>Average per transaction</th>
-              <td>{group.averageSubtotal === null ? '—' : formatAmount(group.averageSubtotal)}</td>
-              <td>—</td><td>{group.averageTotal === null ? '—' : formatAmount(group.averageTotal)}</td>
-            </tr>
           </tfoot>
+        </table>
+      </div>
+      <h3>Average price by item</h3>
+      <div className="table-wrapper">
+        <table>
+          <thead><tr>
+            <th scope="col">Product</th><th scope="col">Product ID</th>
+            <th scope="col">Quantity</th><th scope="col">Average unit price</th>
+          </tr></thead>
+          <tbody>
+            {group.itemAverages.length === 0 && (
+              <tr><td className="empty-state" colSpan={4}>No items in this date range.</td></tr>
+            )}
+            {group.itemAverages.map((item) => (
+              <tr key={item.sku}>
+                <td>{item.productName}</td><td>{item.sku}</td>
+                <td>{item.quantity}</td><td>{formatAmount(item.averageUnitPrice)}</td>
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
     </section>
@@ -187,7 +213,7 @@ function TransactionReport({ onSessionExpired, revision }: ReportProps) {
       <h2>Date-range report</h2>
       <p className="help-text">
         Dates are inclusive. Sales and purchases use their sheet date; older transactions without a
-        sheet date use their recorded UTC date. Averages are per transaction, not per item.
+        sheet date use their recorded UTC date. Item averages are weighted by quantity and exclude tax.
       </p>
       <form className="report-form" onSubmit={handleSubmit}>
         <label>Start date <input type="date" value={from} onChange={(event) => setFrom(event.currentTarget.value)} required /></label>

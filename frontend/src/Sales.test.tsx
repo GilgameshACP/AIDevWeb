@@ -51,6 +51,8 @@ describe('sales sheets', () => {
     await user.click(screen.getByRole('button', { name: 'Import sales sheet' }))
     expect(await screen.findByText('1 orders recorded, 1 lines processed.')).toBeTruthy()
     expect(onImported).toHaveBeenCalledOnce()
+    expect(screen.getByRole('columnheader', { name: 'Company' })).toBeTruthy()
+    expect(screen.getByText('Example Customer')).toBeTruthy()
     await user.click(await screen.findByRole('button', { name: 'ORDER-1' }))
     expect(await screen.findByRole('region', { name: 'Order ORDER-1 details' })).toBeTruthy()
     expect(screen.getByText('MUG-01')).toBeTruthy()
@@ -111,6 +113,12 @@ describe('sales sheets', () => {
     expect(await screen.findByRole('alert')).toHaveProperty(
       'textContent', 'The server returned an unexpected sales history.',
     )
+  })
+
+  it('marks a historical sheet without a company as not recorded', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse([{ ...sale, company: null }])))
+    render(<Sales onSessionExpired={vi.fn()} onImported={vi.fn()} />)
+    expect(await screen.findByText('Not recorded')).toBeTruthy()
   })
 
   it('can retry loading an order after a temporary failure', async () => {

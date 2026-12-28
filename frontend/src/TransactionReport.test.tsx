@@ -9,15 +9,20 @@ const report = {
   from: '2026-12-01',
   to: '2026-12-31',
   sales: {
-    count: 2, subtotal: 30, tax: 3.9, total: 33.9, averageSubtotal: 15, averageTotal: 16.95,
+    count: 2, subtotal: 30, tax: 3.9, total: 33.9,
     transactions: [
-      { id: 1, reference: 'ORDER-1', date: '2026-12-24', subtotal: 10, tax: 1.3, total: 11.3 },
-      { id: 3, reference: 'ORDER-2', date: '2026-12-23', subtotal: 20, tax: 2.6, total: 22.6 },
+      { id: 1, reference: 'ORDER-1', date: '2026-12-24', company: 'Customer A', subtotal: 10, tax: 1.3, total: 11.3 },
+      { id: 3, reference: 'ORDER-2', date: '2026-12-23', company: null, subtotal: 20, tax: 2.6, total: 22.6 },
+    ],
+    itemAverages: [
+      { sku: 'A', productName: 'Mug', quantity: 3, averageUnitPrice: 10 },
+      { sku: 'B', productName: 'Lamp', quantity: 1, averageUnitPrice: 15 },
     ],
   },
   purchases: {
-    count: 1, subtotal: 20, tax: 2.6, total: 22.6, averageSubtotal: 20, averageTotal: 22.6,
-    transactions: [{ id: 2, reference: 'RECEIPT-1', date: '2026-12-23', subtotal: 20, tax: 2.6, total: 22.6 }],
+    count: 1, subtotal: 20, tax: 2.6, total: 22.6,
+    transactions: [{ id: 2, reference: 'RECEIPT-1', date: '2026-12-23', company: 'Supplier B', subtotal: 20, tax: 2.6, total: 22.6 }],
+    itemAverages: [{ sku: 'C', productName: 'Notebook', quantity: 5, averageUnitPrice: 4 }],
   },
 }
 
@@ -57,13 +62,19 @@ describe('transaction reports', () => {
 
     const sales = await screen.findByRole('region', { name: 'Sales report' })
     expect(within(sales).getByText('$33.90')).toBeTruthy()
-    expect(within(sales).getByText('$16.95')).toBeTruthy()
-    expect(within(screen.getByRole('region', { name: 'Purchases report' })).getAllByText('$22.60')).toHaveLength(3)
+    expect(within(screen.getByRole('region', { name: 'Purchases report' })).getAllByText('$22.60')).toHaveLength(2)
+    expect(within(sales).getByText('Average price by item')).toBeTruthy()
+    expect(within(sales).getByText('Customer A')).toBeTruthy()
+    expect(within(sales).getByText('Not recorded')).toBeTruthy()
+    expect(within(screen.getByRole('region', { name: 'Purchases report' })).getByText('Supplier B')).toBeTruthy()
+    expect(within(sales).getByText('Mug')).toBeTruthy()
+    expect(within(sales).getAllByText('$10.00')).toHaveLength(2)
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input) === '/api/reports/transactions?from=2026-12-01&to=2026-12-31')).toBe(true)
     await user.click(within(sales).getByRole('button', { name: 'ORDER-1' }))
-    expect(await screen.findByRole('region', { name: 'Order ORDER-1 details' })).toBeTruthy()
-    expect(screen.getByText('Mug')).toBeTruthy()
+    const detail = await screen.findByRole('region', { name: 'Order ORDER-1 details' })
+    expect(detail).toBeTruthy()
+    expect(within(detail).getByText('Mug')).toBeTruthy()
   })
 
   it('rejects reversed dates without sending a request', async () => {
@@ -106,7 +117,7 @@ describe('transaction reports', () => {
   })
 
   it('shows empty results without inventing averages', async () => {
-    const empty = { count: 0, subtotal: 0, tax: 0, total: 0, averageSubtotal: null, averageTotal: null, transactions: [] }
+    const empty = { count: 0, subtotal: 0, tax: 0, total: 0, transactions: [], itemAverages: [] }
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ ...report, sales: empty, purchases: empty })))
     const user = userEvent.setup()
     render(<TransactionReport onSessionExpired={vi.fn()} revision={0} />)
@@ -114,13 +125,13 @@ describe('transaction reports', () => {
     await user.click(screen.getByRole('button', { name: 'Show report' }))
     const sales = await screen.findByRole('region', { name: 'Sales report' })
     expect(within(sales).getByText('No sales in this date range.')).toBeTruthy()
-    expect(within(sales).getAllByText('—')).toHaveLength(3)
+    expect(within(sales).getByText('No items in this date range.')).toBeTruthy()
   })
 
   it('displays large decimal-string totals without rounding away cents', async () => {
     const large = {
       count: 1, subtotal: '9007199254740993.05', tax: '0.00', total: '9007199254740993.05',
-      averageSubtotal: '9007199254740993.05', averageTotal: '9007199254740993.05', transactions: [],
+      transactions: [], itemAverages: [{ sku: 'A', productName: 'Large', quantity: 1, averageUnitPrice: '9007199254740993.05' }],
     }
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({ ...report, sales: large })))
     const user = userEvent.setup()
@@ -128,6 +139,6 @@ describe('transaction reports', () => {
     selectRange()
     await user.click(screen.getByRole('button', { name: 'Show report' }))
     const sales = await screen.findByRole('region', { name: 'Sales report' })
-    expect(within(sales).getAllByText('$9,007,199,254,740,993.05')).toHaveLength(4)
+    expect(within(sales).getAllByText('$9,007,199,254,740,993.05')).toHaveLength(3)
   })
 })
