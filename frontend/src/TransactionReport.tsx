@@ -1,5 +1,5 @@
 /** File summary: Shows sales and purchases for an inclusive date range with totals and averages. */
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { isRecord, readErrorMessage } from './apiErrors'
 import { formatAmount, isAmount, parseTransaction } from './transactionModels'
@@ -58,11 +58,14 @@ function isReport(value: unknown): value is Report {
 }
 
 /** Renders one section of the report and links to transaction details. */
-function ReportSection({ title, kind, group, onSelect }: {
+function ReportSection({ title, kind, group, onSelect, selection, detail, detailError }: {
   title: string
   kind: Selection['kind']
   group: ReportGroup
   onSelect: (selection: Selection) => void
+  selection: Selection | null
+  detail: Transaction | null
+  detailError: string
 }) {
   return (
     <section className="sales-history" aria-label={`${title} report`}>
@@ -79,13 +82,28 @@ function ReportSection({ title, kind, group, onSelect }: {
               <tr><td className="empty-state" colSpan={6}>No {kind} in this date range.</td></tr>
             )}
             {group.transactions.map((transaction) => (
-              <tr key={transaction.id}>
-                <td>{transaction.date}</td>
-                <td><button type="button" onClick={() => onSelect({ kind, id: transaction.id })}>{transaction.reference}</button></td>
-                <td>{transaction.company ?? 'Not recorded'}</td>
-                <td>{formatAmount(transaction.subtotal)}</td><td>{formatAmount(transaction.tax)}</td>
-                <td>{formatAmount(transaction.total)}</td>
-              </tr>
+              <Fragment key={transaction.id}>
+                <tr>
+                  <td>{transaction.date}</td>
+                  <td><button type="button" aria-expanded={selection?.kind === kind && selection.id === transaction.id}
+                    aria-controls={selection?.kind === kind && selection.id === transaction.id ? `report-${kind}-detail-${transaction.id}` : undefined}
+                    onClick={() => onSelect({ kind, id: transaction.id })}>{transaction.reference}</button></td>
+                  <td>{transaction.company ?? 'Not recorded'}</td>
+                  <td>{formatAmount(transaction.subtotal)}</td><td>{formatAmount(transaction.tax)}</td>
+                  <td>{formatAmount(transaction.total)}</td>
+                </tr>
+                {selection?.kind === kind && selection.id === transaction.id && (
+                  <tr className="sheet-detail-row">
+                    <td colSpan={6}>
+                      <div id={`report-${kind}-detail-${transaction.id}`}>
+                        {!detail && !detailError && <p role="status">Loading transaction details…</p>}
+                        {detailError && <p className="message error-message" role="alert">{detailError} Select the sheet again to retry.</p>}
+                        {detail && <TransactionDetail transaction={detail} kind={kind} />}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             ))}
           </tbody>
           <tfoot>
@@ -201,8 +219,13 @@ function TransactionReport({ onSessionExpired, revision }: ReportProps) {
     }
   }
 
-  /** Selects a report row and clears stale details before reloading. */
+  /** Opens or closes a report row and allows failed detail requests to be retried. */
   function selectTransaction(value: Selection): void {
+    if (selection?.kind === value.kind && selection.id === value.id && !detailError) {
+      setSelection(null)
+      setDetail(null)
+      return
+    }
     setDetail(null)
     setDetailError('')
     setSelection(value)
@@ -231,11 +254,10 @@ function TransactionReport({ onSessionExpired, revision }: ReportProps) {
       {currentReport && (
         <>
           <p className="help-text">Results: {currentReport.from} through {currentReport.to}</p>
-          <ReportSection title="Sales" kind="sales" group={currentReport.sales} onSelect={selectTransaction} />
-          <ReportSection title="Purchases" kind="purchases" group={currentReport.purchases} onSelect={selectTransaction} />
-          {selection && !detail && !detailError && <p>Loading transaction details…</p>}
-          {detailError && <p className="message error-message" role="alert">{detailError}</p>}
-          {detail && selection && <TransactionDetail transaction={detail} kind={selection.kind} />}
+          <ReportSection title="Sales" kind="sales" group={currentReport.sales} onSelect={selectTransaction}
+            selection={selection} detail={detail} detailError={detailError} />
+          <ReportSection title="Purchases" kind="purchases" group={currentReport.purchases} onSelect={selectTransaction}
+            selection={selection} detail={detail} detailError={detailError} />
         </>
       )}
     </div>

@@ -1,5 +1,5 @@
 /** File summary: Imports transaction sheets and displays saved sales or purchase details. */
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { fetchCsrfToken } from './auth'
 import { isRecord, readErrorMessage } from './apiErrors'
@@ -117,8 +117,13 @@ function TransactionSheets({ kind, onSessionExpired, onImported }: TransactionSh
     setImportError('')
   }
 
-  /** Selects a historical transaction and clears any previous details. */
+  /** Opens or closes a historical transaction, allowing failed requests to be retried. */
   function selectTransaction(id: number): void {
+    if (selectedId === id && !detailError) {
+      setSelectedId(null)
+      setSelected(null)
+      return
+    }
     setSelected(null)
     setDetailError('')
     setSelectedId(id)
@@ -224,22 +229,33 @@ function TransactionSheets({ kind, onSessionExpired, onImported }: TransactionSh
               </tr></thead>
               <tbody>
                 {transactions.map((transaction) => (
-                  <tr key={transaction.id}>
-                    <td><button type="button" onClick={() => selectTransaction(transaction.id)}>{transaction.reference}</button></td>
-                    <td>{transaction.company ?? 'Not recorded'}</td>
-                    <td>{new Date(transaction.createdAt).toLocaleString()}</td>
-                    <td className="price-column">{formatAmount(transaction.total)}</td>
-                  </tr>
+                  <Fragment key={transaction.id}>
+                    <tr>
+                      <td><button type="button" aria-expanded={selectedId === transaction.id}
+                        aria-controls={selectedId === transaction.id ? `${kind}-detail-${transaction.id}` : undefined}
+                        onClick={() => selectTransaction(transaction.id)}>{transaction.reference}</button></td>
+                      <td>{transaction.company ?? 'Not recorded'}</td>
+                      <td>{new Date(transaction.createdAt).toLocaleString()}</td>
+                      <td className="price-column">{formatAmount(transaction.total)}</td>
+                    </tr>
+                    {selectedId === transaction.id && (
+                      <tr className="sheet-detail-row">
+                        <td colSpan={4}>
+                          <div id={`${kind}-detail-${transaction.id}`}>
+                            {!selected && !detailError && <p role="status">Loading {config.referenceLabel.toLowerCase()} details…</p>}
+                            {detailError && <p className="message error-message" role="alert">{detailError} Select the sheet again to retry.</p>}
+                            {selected && <TransactionDetail transaction={selected} kind={kind} />}
+                          </div>
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
                 ))}
               </tbody>
             </table>
           </div>
         )}
       </section>
-
-      {selectedId !== null && !selected && !detailError && <p>Loading {config.referenceLabel.toLowerCase()} details…</p>}
-      {detailError && <p className="message error-message" role="alert">{detailError}</p>}
-      {selected && <TransactionDetail transaction={selected} kind={kind} />}
     </div>
   )
 }

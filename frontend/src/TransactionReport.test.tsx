@@ -71,10 +71,43 @@ describe('transaction reports', () => {
     expect(within(sales).getAllByText('$10.00')).toHaveLength(2)
     expect(fetchMock.mock.calls.some(([input]) =>
       String(input) === '/api/reports/transactions?from=2026-12-01&to=2026-12-31')).toBe(true)
-    await user.click(within(sales).getByRole('button', { name: 'ORDER-1' }))
+    const orderButton = within(sales).getByRole('button', { name: 'ORDER-1' })
+    await user.click(orderButton)
     const detail = await screen.findByRole('region', { name: 'Order ORDER-1 details' })
     expect(detail).toBeTruthy()
     expect(within(detail).getByText('Mug')).toBeTruthy()
+    expect(orderButton.getAttribute('aria-expanded')).toBe('true')
+    expect(orderButton.closest('tr')?.nextElementSibling).toBe(detail.closest('tr'))
+    await user.click(orderButton)
+    expect(screen.queryByRole('region', { name: 'Order ORDER-1 details' })).toBeNull()
+    expect(orderButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('opens purchase details in their own report row and retries a failed request', async () => {
+    let attempts = 0
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/purchases/2') {
+        attempts += 1
+        return attempts === 1 ? jsonResponse({ message: 'Unavailable' }, 503) : jsonResponse({
+          id: 2, receiptNumber: 'RECEIPT-1', createdAt: '2026-12-23T12:00:00Z',
+          company: 'Supplier B', purchaseDate: '2026-12-23',
+          subtotal: 20, taxRate: 0.13, tax: 2.6, total: 22.6, items: [],
+        })
+      }
+      return jsonResponse(report)
+    }))
+    const user = userEvent.setup()
+    render(<TransactionReport onSessionExpired={vi.fn()} revision={0} />)
+    selectRange()
+    await user.click(screen.getByRole('button', { name: 'Show report' }))
+    const receipt = await screen.findByRole('button', { name: 'RECEIPT-1' })
+    await user.click(receipt)
+    const error = await screen.findByRole('alert')
+    expect(receipt.closest('tr')?.nextElementSibling).toBe(error.closest('tr'))
+    await user.click(receipt)
+    const detail = await screen.findByRole('region', { name: 'Receipt RECEIPT-1 details' })
+    expect(receipt.closest('tr')?.nextElementSibling).toBe(detail.closest('tr'))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('rejects reversed dates without sending a request', async () => {

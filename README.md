@@ -177,7 +177,8 @@ totals, plus a full item list with quantity-weighted pre-tax average unit prices
 rounded half-up to cents. Items are grouped by case-insensitive SKU and use the
 most recently recorded line's product name. Sheet lists also show the company.
 Sales and purchases use their sheet date, or the recorded UTC date for older
-transactions without a sheet date. Click a transaction reference to see its details.
+transactions without a sheet date. Click a transaction reference to expand its details
+directly below the row; click it again to close them. Sheet history works the same way.
 
 ## Frontend
 

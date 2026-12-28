@@ -1,6 +1,6 @@
 /** File summary: Tests sales sheet imports and historical order details. */
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Sales from './Sales'
@@ -134,9 +134,56 @@ describe('sales sheets', () => {
     render(<Sales onSessionExpired={vi.fn()} onImported={vi.fn()} />)
     const order = await screen.findByRole('button', { name: 'ORDER-1' })
     await user.click(order)
-    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Unavailable')
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Unavailable Select the sheet again to retry.')
     await user.click(order)
     expect(await screen.findByRole('region', { name: 'Order ORDER-1 details' })).toBeTruthy()
+  })
+
+  it('expands details directly below the chosen row and closes or switches them', async () => {
+    const second = { ...sale, id: 2, orderNumber: 'ORDER-2' }
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/sales/1') return jsonResponse(sale)
+      if (String(input) === '/api/sales/2') return jsonResponse(second)
+      return jsonResponse([sale, second])
+    }))
+    const user = userEvent.setup()
+    render(<Sales onSessionExpired={vi.fn()} onImported={vi.fn()} />)
+    const firstButton = await screen.findByRole('button', { name: 'ORDER-1' })
+    const secondButton = screen.getByRole('button', { name: 'ORDER-2' })
+    expect(firstButton.getAttribute('aria-expanded')).toBe('false')
+    await user.click(firstButton)
+    const firstDetail = await screen.findByRole('region', { name: 'Order ORDER-1 details' })
+    expect(firstButton.getAttribute('aria-expanded')).toBe('true')
+    expect(firstButton.closest('tr')?.nextElementSibling).toBe(firstDetail.closest('tr'))
+    expect(within(firstDetail).getByText('MUG-01')).toBeTruthy()
+    await user.click(secondButton)
+    const secondDetail = await screen.findByRole('region', { name: 'Order ORDER-2 details' })
+    expect(secondButton.closest('tr')?.nextElementSibling).toBe(secondDetail.closest('tr'))
+    expect(screen.queryByRole('region', { name: 'Order ORDER-1 details' })).toBeNull()
+    expect(firstButton.getAttribute('aria-expanded')).toBe('false')
+    await user.click(secondButton)
+    expect(screen.queryByRole('region', { name: 'Order ORDER-2 details' })).toBeNull()
+    expect(secondButton.getAttribute('aria-expanded')).toBe('false')
+  })
+
+  it('does not display a late response after switching to another sheet', async () => {
+    const second = { ...sale, id: 2, orderNumber: 'ORDER-2' }
+    let finishFirst: (response: Response) => void = () => {}
+    const firstResponse = new Promise<Response>((resolve) => { finishFirst = resolve })
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/sales/1') return firstResponse
+      if (String(input) === '/api/sales/2') return jsonResponse(second)
+      return jsonResponse([sale, second])
+    }))
+    const user = userEvent.setup()
+    render(<Sales onSessionExpired={vi.fn()} onImported={vi.fn()} />)
+    await user.click(await screen.findByRole('button', { name: 'ORDER-1' }))
+    expect(screen.getByRole('status')).toHaveProperty('textContent', 'Loading order details…')
+    await user.click(screen.getByRole('button', { name: 'ORDER-2' }))
+    await screen.findByRole('region', { name: 'Order ORDER-2 details' })
+    await act(async () => { finishFirst(jsonResponse(sale)); await firstResponse })
+    expect(screen.queryByRole('region', { name: 'Order ORDER-1 details' })).toBeNull()
+    expect(screen.getByRole('region', { name: 'Order ORDER-2 details' })).toBeTruthy()
   })
 
   it('displays the rate saved with an older order', async () => {

@@ -237,8 +237,33 @@ h2 {
   text-decoration: underline;
 }
 
+.sales-history button[aria-expanded]::after {
+  content: '\25B8';
+  display: inline-block;
+  margin-left: 5px;
+  text-decoration: none;
+}
+
+.sales-history button[aria-expanded='true']::after {
+  content: '\25BE';
+}
+
 .sales-detail {
   margin-top: 18px;
+}
+
+.sheet-detail-row > td {
+  padding: 16px;
+  background: #f8f9fb;
+}
+
+.sheet-detail-row > td > div {
+  width: 0;
+  min-width: 100%;
+}
+
+.sheet-detail-row .sales-detail {
+  margin-top: 0;
 }
 
 .report-form {
